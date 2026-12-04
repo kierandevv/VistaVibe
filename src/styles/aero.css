@@ -1582,6 +1582,160 @@ input {
   padding: 6px 2px;
 }
 
+/* 10-Band Frutiger Aero Equalizer */
+.eq-rack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+
+.eq-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.eq-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.eq-sliders-panel {
+  flex: 1;
+  min-height: 290px;
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  padding: 20px 18px;
+  border-radius: 14px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(10, 56, 94, 0.34) 50%,
+    rgba(4, 28, 54, 0.5) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52);
+  transition: opacity 0.2s ease;
+}
+
+.eq-sliders-panel.bypassed {
+  opacity: 0.56;
+}
+
+.eq-scale-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 26px 0 28px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  text-align: right;
+  min-width: 40px;
+}
+
+.eq-bands-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 8px;
+}
+
+.eq-band-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.eq-db-readout {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.eq-slider-wrap {
+  position: relative;
+  flex: 1;
+  width: 34px;
+  min-height: 170px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.eq-slider-track-bg {
+  position: relative;
+  width: 10px;
+  height: 100%;
+  border-radius: 999px;
+  background: rgba(4, 22, 42, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow: inset 0 2px 6px rgba(0, 10, 24, 0.65);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.eq-slider-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, #ffffff 0%, var(--accent) 35%, var(--accent-deep) 100%);
+  box-shadow: 0 0 12px var(--accent-glow);
+  border-radius: 999px;
+}
+
+.eq-vertical-input {
+  position: absolute;
+  width: 170px;
+  height: 28px;
+  transform: rotate(-90deg);
+  opacity: 0.01;
+  cursor: ns-resize;
+}
+
+.eq-freq-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.eq-footer-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 4px 2px;
+}
+
+/* Floating Aero Mini-Player */
+.mini-player-body {
+  position: relative;
+  z-index: 4;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--glass-dock);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+
+.mini-player-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 /* Status Toast */
 .aero-toast {
   position: fixed;

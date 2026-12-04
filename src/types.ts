@@ -36,6 +36,11 @@ export interface PlaybackState {
   error: string | null;
 }
 
+export interface EqSettings {
+  enabled: boolean;
+  gainsDb: number[];
+}
+
 export interface SpectrumData {
   bands: number[];
   bass: number;
@@ -50,6 +55,7 @@ export type SortField = "title" | "artist" | "album" | "duration" | "added";
 export type ActiveView =
   | { type: "all" }
   | { type: "visualizer" }
+  | { type: "equalizer" }
   | { type: "albums" }
   | { type: "album"; album: string; artist: string }
   | { type: "artists" }

@@ -35,6 +35,22 @@ pub struct LibraryData {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct EqSettings {
+    pub enabled: bool,
+    pub gains_db: [f32; 10],
+}
+
+impl Default for EqSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            gains_db: [0.0; 10],
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SpectrumData {
     pub bands: Vec<f32>,
     pub bass: f32,

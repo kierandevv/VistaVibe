@@ -8,6 +8,7 @@ import {
   Music2,
   Plus,
   RefreshCw,
+  Sliders,
   Sparkles,
   Trash2,
   Upload,
@@ -29,6 +30,7 @@ interface SidebarProps {
   onCreatePlaylist: (name: string) => void;
   onDeletePlaylist: (playlistId: string) => void;
   onImportM3u: () => void;
+  eqEnabled: boolean;
   isBusy: boolean;
 }
 
@@ -46,6 +48,7 @@ export function Sidebar({
   onCreatePlaylist,
   onDeletePlaylist,
   onImportM3u,
+  eqEnabled,
   isBusy,
 }: SidebarProps) {
   const [creating, setCreating] = useState(false);
@@ -83,6 +86,16 @@ export function Sidebar({
             <Sparkles size={16} />
             <span>Visualizer</span>
             <span className="nav-count">Live</span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-item ${activeView.type === "equalizer" ? "active" : ""}`}
+            onClick={() => onSelectView({ type: "equalizer" })}
+          >
+            <Sliders size={16} />
+            <span>Equalizer</span>
+            <span className="nav-count">{eqEnabled ? "On" : "Off"}</span>
           </button>
 
           <button

@@ -11,13 +11,17 @@ import {
   ListEnd,
   ListPlus,
   Music2,
+  Pause,
   Play,
   Search,
+  SkipBack,
+  SkipForward,
   Trash2,
   Users,
 } from "lucide-react";
 import { api, isTauriRuntime } from "./api";
 import { AeroBackdrop } from "./components/AeroBackdrop";
+import { AeroEqualizer } from "./components/AeroEqualizer";
 import { AeroVisualizer } from "./components/AeroVisualizer";
 import { AlbumArt } from "./components/AlbumArt";
 import { QueueDrawer } from "./components/QueueDrawer";
@@ -27,6 +31,7 @@ import { TransportDock } from "./components/TransportDock";
 import type {
   ActiveView,
   AeroTheme,
+  EqSettings,
   LibraryData,
   PlaybackState,
   RepeatMode,
@@ -70,6 +75,21 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [playlistMenuTrackId, setPlaylistMenuTrackId] = useState<string | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
+  const [miniMode, setMiniMode] = useState(false);
+  const [eq, setEq] = useState<EqSettings>(() => {
+    try {
+      const raw = localStorage.getItem("vistavibe-eq");
+      if (raw) {
+        const parsed = JSON.parse(raw) as EqSettings;
+        if (Array.isArray(parsed.gainsDb) && parsed.gainsDb.length === 10) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore invalid saved eq
+    }
+    return { enabled: false, gainsDb: new Array(10).fill(0) };
+  });
   const [manualQueueIds, setManualQueueIds] = useState<string[]>([]);
   const [eqLevels, setEqLevels] = useState<[number, number, number, number]>([0, 0, 0, 0]);
 
@@ -93,6 +113,20 @@ export function App() {
   useEffect(() => {
     localStorage.setItem("vistavibe-theme", theme);
   }, [theme]);
+
+  // Sync saved EQ settings into the Rust audio engine on startup
+  useEffect(() => {
+    localStorage.setItem("vistavibe-eq", JSON.stringify(eq));
+    void api.setEq(eq);
+  }, [eq]);
+
+  const handleToggleMiniMode = useCallback(() => {
+    setMiniMode((prev) => {
+      const next = !prev;
+      void api.setMiniMode(next);
+      return next;
+    });
+  }, []);
 
   // Initial library load
   useEffect(() => {
@@ -561,6 +595,8 @@ export function App() {
       ? "All Tracks"
       : activeView.type === "visualizer"
       ? "Frutiger Aero Visualizer"
+      : activeView.type === "equalizer"
+      ? "10-Band Aero Equalizer"
       : activeView.type === "albums"
       ? "Albums"
       : activeView.type === "album"
@@ -578,9 +614,65 @@ export function App() {
   return (
     <div className="aero-shell" data-theme={theme}>
       <AeroBackdrop />
-      <Titlebar theme={theme} onChangeTheme={setTheme} />
+      <Titlebar
+        theme={theme}
+        onChangeTheme={setTheme}
+        miniMode={miniMode}
+        onToggleMiniMode={handleToggleMiniMode}
+      />
 
-      <div className="aero-workspace">
+      {miniMode ? (
+        <div className="mini-player-body">
+          <div className="jewel-art" style={{ width: 54, height: 54 }}>
+            {artworkUrl ? (
+              <img src={artworkUrl} alt={currentTrack?.album ?? "Album cover"} />
+            ) : (
+              <Disc3 size={26} color="#ffffff" strokeWidth={1.7} />
+            )}
+          </div>
+          <div className="now-meta" style={{ flex: 1 }}>
+            <div className="now-title" title={currentTrack?.title ?? "VistaVibe Ready"}>
+              {currentTrack ? currentTrack.title : "VistaVibe Ready"}
+            </div>
+            <div className="now-artist">
+              {currentTrack ? currentTrack.artist : "Play a track"}
+            </div>
+          </div>
+          <div className="mini-player-controls">
+            <button
+              type="button"
+              className="pill-ctrl"
+              title="Previous"
+              onClick={handlePrev}
+            >
+              <SkipBack size={14} />
+            </button>
+            <button
+              type="button"
+              className="play-orb"
+              style={{ width: 42, height: 42 }}
+              title={playback.isPlaying ? "Pause" : "Play"}
+              onClick={handleTogglePlay}
+            >
+              {playback.isPlaying ? (
+                <Pause size={18} fill="#ffffff" />
+              ) : (
+                <Play size={18} fill="#ffffff" style={{ marginLeft: 2 }} />
+              )}
+            </button>
+            <button
+              type="button"
+              className="pill-ctrl"
+              title="Next"
+              onClick={handleNext}
+            >
+              <SkipForward size={14} />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="aero-workspace">
         <Sidebar
           activeView={activeView}
           onSelectView={(v) => {
@@ -598,6 +690,7 @@ export function App() {
           onCreatePlaylist={(name) => void handleCreatePlaylist(name)}
           onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
           onImportM3u={() => void handleImportM3u()}
+          eqEnabled={eq.enabled}
           isBusy={isBusy}
         />
 
@@ -623,6 +716,10 @@ export function App() {
                 <p>
                   {activeView.type === "visualizer"
                     ? "Real-time Rust FFT audio spectrum"
+                    : activeView.type === "equalizer"
+                    ? eq.enabled
+                      ? "Live 10-band biquad DSP active"
+                      : "Bypassed — toggle EQ Active or pick a preset"
                     : activeView.type === "albums"
                     ? `${albums.length} album(s)`
                     : activeView.type === "artists"
@@ -646,7 +743,9 @@ export function App() {
                 </button>
               )}
 
-              {activeView.type !== "folders" && activeView.type !== "visualizer" && (
+              {activeView.type !== "folders" &&
+                activeView.type !== "visualizer" &&
+                activeView.type !== "equalizer" && (
                 <div className="search-wrap">
                   <Search size={14} />
                   <input
@@ -695,6 +794,8 @@ export function App() {
                 currentTrack={currentTrack}
                 artworkUrl={artworkUrl}
               />
+            ) : activeView.type === "equalizer" ? (
+              <AeroEqualizer eq={eq} onChange={setEq} />
             ) : activeView.type === "folders" ? (
               library.folders.length === 0 ? (
                 <div className="empty-state">
@@ -1068,6 +1169,8 @@ export function App() {
         onToggleShuffle={() => setShuffle((s) => !s)}
         onCycleRepeat={cycleRepeat}
       />
+        </>
+      )}
 
       {toast && <div className="aero-toast">{toast}</div>}
     </div>

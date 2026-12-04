@@ -4,11 +4,13 @@ mod models;
 
 use std::sync::Mutex;
 
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Manager, State};
 
 use crate::audio::{AudioCommand, AudioEngine};
 use crate::library::LibraryStore;
-use crate::models::{LibraryData, PlaybackState, Playlist, SpectrumData};
+use crate::models::{EqSettings, LibraryData, PlaybackState, Playlist, SpectrumData};
 
 struct AppState {
     audio: AudioEngine,
@@ -201,6 +203,16 @@ fn get_spectrum(state: State<'_, AppState>) -> SpectrumData {
     state.audio.get_spectrum()
 }
 
+#[tauri::command]
+fn get_eq(state: State<'_, AppState>) -> EqSettings {
+    state.audio.get_eq()
+}
+
+#[tauri::command]
+fn set_eq(settings: EqSettings, state: State<'_, AppState>) -> EqSettings {
+    state.audio.set_eq(settings)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -218,6 +230,59 @@ pub fn run() {
             };
 
             app.manage(app_state);
+
+            // Native Windows System Tray Icon
+            let show_item = MenuItem::with_id(app, "show", "Show VistaVibe", true, None::<&str>)?;
+            let play_pause_item =
+                MenuItem::with_id(app, "play_pause", "Play / Pause", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "Quit VistaVibe", true, None::<&str>)?;
+            let tray_menu = Menu::with_items(app, &[&show_item, &play_pause_item, &quit_item])?;
+
+            let mut tray_builder = TrayIconBuilder::new()
+                .menu(&tray_menu)
+                .tooltip("VistaVibe — Frutiger Aero Music Player")
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => {
+                        if let Some(win) = app.get_webview_window("main") {
+                            let _ = win.unminimize();
+                            let _ = win.show();
+                            let _ = win.set_focus();
+                        }
+                    }
+                    "play_pause" => {
+                        let st = app.state::<AppState>();
+                        let pb = st.audio.get_state();
+                        if pb.is_playing {
+                            let _ = st.audio.send(AudioCommand::Pause);
+                        } else if pb.is_paused {
+                            let _ = st.audio.send(AudioCommand::Resume);
+                        }
+                    }
+                    "quit" => {
+                        app.exit(0);
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        if let Some(win) = tray.app_handle().get_webview_window("main") {
+                            let _ = win.unminimize();
+                            let _ = win.show();
+                            let _ = win.set_focus();
+                        }
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+            let _ = tray_builder.build(app);
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -241,6 +306,8 @@ pub fn run() {
             set_volume,
             get_playback_state,
             get_spectrum,
+            get_eq,
+            set_eq,
         ])
         .run(tauri::generate_context!())
         .expect("error while running VistaVibe");

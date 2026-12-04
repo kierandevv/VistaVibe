@@ -1,10 +1,12 @@
-import { Minus, Music, Square, X } from "lucide-react";
+import { Maximize2, Minimize2, Minus, Music, Square, X } from "lucide-react";
 import { api } from "../api";
 import type { AeroTheme } from "../types";
 
 interface TitlebarProps {
   theme: AeroTheme;
   onChangeTheme: (theme: AeroTheme) => void;
+  miniMode: boolean;
+  onToggleMiniMode: () => void;
 }
 
 const THEMES: { id: AeroTheme; label: string }[] = [
@@ -14,7 +16,12 @@ const THEMES: { id: AeroTheme; label: string }[] = [
   { id: "midnight", label: "Midnight Aero" },
 ];
 
-export function Titlebar({ theme, onChangeTheme }: TitlebarProps) {
+export function Titlebar({
+  theme,
+  onChangeTheme,
+  miniMode,
+  onToggleMiniMode,
+}: TitlebarProps) {
   return (
     <header className="aero-titlebar" data-tauri-drag-region>
       <div className="titlebar-brand">
@@ -43,19 +50,30 @@ export function Titlebar({ theme, onChangeTheme }: TitlebarProps) {
           <button
             type="button"
             className="win-btn"
+            title={miniMode ? "Restore Full Player" : "Floating Mini-Player"}
+            aria-label={miniMode ? "Restore Full Player" : "Floating Mini-Player"}
+            onClick={onToggleMiniMode}
+          >
+            {miniMode ? <Maximize2 size={12} /> : <Minimize2 size={12} />}
+          </button>
+          <button
+            type="button"
+            className="win-btn"
             aria-label="Minimize"
             onClick={() => void api.minimizeWindow()}
           >
             <Minus size={13} />
           </button>
-          <button
-            type="button"
-            className="win-btn"
-            aria-label="Maximize"
-            onClick={() => void api.toggleMaximizeWindow()}
-          >
-            <Square size={11} />
-          </button>
+          {!miniMode && (
+            <button
+              type="button"
+              className="win-btn"
+              aria-label="Maximize"
+              onClick={() => void api.toggleMaximizeWindow()}
+            >
+              <Square size={11} />
+            </button>
+          )}
           <button
             type="button"
             className="win-btn close"

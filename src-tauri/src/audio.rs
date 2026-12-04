@@ -11,11 +11,83 @@ use rodio::{Decoder, OutputStream, Sink, Source};
 use rustfft::{num_complex::Complex, FftPlanner};
 use tauri::{AppHandle, Emitter};
 
-use crate::models::{PlaybackState, SpectrumData};
+use crate::models::{EqSettings, PlaybackState, SpectrumData};
 
 const FFT_SIZE: usize = 512;
 const BAND_COUNT: usize = 32;
 const RING_CAP: usize = 2048;
+
+pub const EQ_FREQS: [f32; 10] = [
+    32.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0,
+];
+
+#[derive(Clone, Copy)]
+struct BiquadCoeffs {
+    b0: f32,
+    b1: f32,
+    b2: f32,
+    a1: f32,
+    a2: f32,
+}
+
+impl BiquadCoeffs {
+    fn passthrough() -> Self {
+        Self {
+            b0: 1.0,
+            b1: 0.0,
+            b2: 0.0,
+            a1: 0.0,
+            a2: 0.0,
+        }
+    }
+
+    /// Standard RBJ Audio EQ Cookbook peaking EQ filter
+    fn peaking(freq_hz: f32, sample_rate: f32, gain_db: f32, q: f32) -> Self {
+        if gain_db.abs() < 0.05 || freq_hz >= sample_rate * 0.45 {
+            return Self::passthrough();
+        }
+        let a = 10.0f32.powf(gain_db / 40.0);
+        let w0 = 2.0 * PI * freq_hz / sample_rate;
+        let cos_w0 = w0.cos();
+        let alpha = w0.sin() / (2.0 * q);
+
+        let b0 = 1.0 + alpha * a;
+        let b1 = -2.0 * cos_w0;
+        let b2 = 1.0 - alpha * a;
+        let a0 = 1.0 + alpha / a;
+        let a1 = -2.0 * cos_w0;
+        let a2 = 1.0 - alpha / a;
+
+        Self {
+            b0: b0 / a0,
+            b1: b1 / a0,
+            b2: b2 / a0,
+            a1: a1 / a0,
+            a2: a2 / a0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct BiquadState {
+    z1: f32,
+    z2: f32,
+}
+
+impl BiquadState {
+    #[inline]
+    fn process(&mut self, x: f32, c: &BiquadCoeffs) -> f32 {
+        let y = c.b0 * x + self.z1;
+        self.z1 = c.b1 * x - c.a1 * y + self.z2;
+        self.z2 = c.b2 * x - c.a2 * y;
+        y
+    }
+}
+
+struct SharedEq {
+    settings: EqSettings,
+    version: u64,
+}
 
 pub enum AudioCommand {
     Play {
@@ -36,25 +108,64 @@ where
 {
     inner: S,
     channels: u16,
+    sample_rate: f32,
     channel_idx: u16,
     mono_acc: f32,
     ring: Arc<Mutex<VecDeque<f32>>>,
     local_batch: Vec<f32>,
+    shared_eq: Arc<Mutex<SharedEq>>,
+    eq_version: u64,
+    eq_enabled: bool,
+    eq_coeffs: [BiquadCoeffs; 10],
+    eq_states: Vec<[BiquadState; 10]>,
+    sample_counter: u32,
 }
 
 impl<S> SpectrumTapSource<S>
 where
     S: Source<Item = f32>,
 {
-    fn new(inner: S, ring: Arc<Mutex<VecDeque<f32>>>) -> Self {
+    fn new(
+        inner: S,
+        ring: Arc<Mutex<VecDeque<f32>>>,
+        shared_eq: Arc<Mutex<SharedEq>>,
+    ) -> Self {
         let channels = inner.channels().max(1);
-        Self {
+        let sample_rate = inner.sample_rate().max(8000) as f32;
+        let mut src = Self {
             inner,
             channels,
+            sample_rate,
             channel_idx: 0,
             mono_acc: 0.0,
             ring,
             local_batch: Vec::with_capacity(128),
+            shared_eq,
+            eq_version: u64::MAX,
+            eq_enabled: false,
+            eq_coeffs: [BiquadCoeffs::passthrough(); 10],
+            eq_states: vec![[BiquadState::default(); 10]; channels as usize],
+            sample_counter: 0,
+        };
+        src.sync_eq();
+        src
+    }
+
+    fn sync_eq(&mut self) {
+        if let Ok(eq) = self.shared_eq.try_lock() {
+            if eq.version != self.eq_version {
+                self.eq_version = eq.version;
+                self.eq_enabled = eq.settings.enabled;
+                for i in 0..10 {
+                    let gain = eq.settings.gains_db[i].clamp(-12.0, 12.0);
+                    self.eq_coeffs[i] = BiquadCoeffs::peaking(
+                        EQ_FREQS[i],
+                        self.sample_rate,
+                        gain,
+                        1.41,
+                    );
+                }
+            }
         }
     }
 
@@ -83,7 +194,25 @@ where
     type Item = f32;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let sample = self.inner.next()?;
+        let mut sample = self.inner.next()?;
+        let ch = self.channel_idx as usize;
+
+        self.sample_counter = self.sample_counter.wrapping_add(1);
+        if self.sample_counter & 255 == 0 {
+            self.sync_eq();
+        }
+
+        if self.eq_enabled && ch < self.eq_states.len() {
+            let states = &mut self.eq_states[ch];
+            for i in 0..10 {
+                sample = states[i].process(sample, &self.eq_coeffs[i]);
+            }
+            // Gentle soft limiter so heavy boosts never clip harshly
+            if sample.abs() > 0.98 {
+                sample = sample.tanh();
+            }
+        }
+
         self.mono_acc += sample;
         self.channel_idx += 1;
         if self.channel_idx >= self.channels {
@@ -123,6 +252,9 @@ where
         self.channel_idx = 0;
         self.mono_acc = 0.0;
         self.local_batch.clear();
+        for ch in &mut self.eq_states {
+            *ch = [BiquadState::default(); 10];
+        }
         self.inner.try_seek(pos)
     }
 }
@@ -131,6 +263,7 @@ pub struct AudioEngine {
     tx: Sender<AudioCommand>,
     state: Arc<Mutex<PlaybackState>>,
     spectrum: Arc<Mutex<SpectrumData>>,
+    eq: Arc<Mutex<SharedEq>>,
 }
 
 impl AudioEngine {
@@ -138,17 +271,23 @@ impl AudioEngine {
         let (tx, rx) = mpsc::channel::<AudioCommand>();
         let state = Arc::new(Mutex::new(PlaybackState::default()));
         let spectrum = Arc::new(Mutex::new(SpectrumData::default()));
+        let eq = Arc::new(Mutex::new(SharedEq {
+            settings: EqSettings::default(),
+            version: 0,
+        }));
         let worker_state = Arc::clone(&state);
         let worker_spectrum = Arc::clone(&spectrum);
+        let worker_eq = Arc::clone(&eq);
 
         thread::spawn(move || {
-            run_audio_thread(rx, worker_state, worker_spectrum, app_handle);
+            run_audio_thread(rx, worker_state, worker_spectrum, worker_eq, app_handle);
         });
 
         Self {
             tx,
             state,
             spectrum,
+            eq,
         }
     }
 
@@ -165,9 +304,31 @@ impl AudioEngine {
     pub fn get_spectrum(&self) -> SpectrumData {
         self.spectrum.lock().map(|s| s.clone()).unwrap_or_default()
     }
+
+    pub fn get_eq(&self) -> EqSettings {
+        self.eq
+            .lock()
+            .map(|e| e.settings.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn set_eq(&self, mut settings: EqSettings) -> EqSettings {
+        for g in &mut settings.gains_db {
+            *g = g.clamp(-12.0, 12.0);
+        }
+        if let Ok(mut eq) = self.eq.lock() {
+            eq.settings = settings.clone();
+            eq.version = eq.version.wrapping_add(1);
+        }
+        settings
+    }
 }
 
-fn compute_fft_bands(samples: &[f32], fft: &Arc<dyn rustfft::Fft<f32>>, window: &[f32]) -> Vec<f32> {
+fn compute_fft_bands(
+    samples: &[f32],
+    fft: &Arc<dyn rustfft::Fft<f32>>,
+    window: &[f32],
+) -> Vec<f32> {
     let mut buffer: Vec<Complex<f32>> = (0..FFT_SIZE)
         .map(|i| {
             let s = samples.get(i).copied().unwrap_or(0.0);
@@ -180,7 +341,6 @@ fn compute_fft_bands(samples: &[f32], fft: &Arc<dyn rustfft::Fft<f32>>, window: 
     let half = FFT_SIZE / 2;
     let mut bands = vec![0.0f32; BAND_COUNT];
 
-    // Logarithmic bin grouping across bins 1..half
     let min_bin = 1.0f32;
     let max_bin = (half - 1) as f32;
     for b in 0..BAND_COUNT {
@@ -198,7 +358,6 @@ fn compute_fft_bands(samples: &[f32], fft: &Arc<dyn rustfft::Fft<f32>>, window: 
             sum += mag;
         }
         let avg = sum / (count as f32);
-        // Gentle perceptual compression so quiet details and loud bass both look lush
         let boost = 1.0 + (b as f32 / BAND_COUNT as f32) * 0.85;
         let scaled = (1.0 + avg * 18.0 * boost).ln() / (1.0 + 18.0f32).ln();
         bands[b] = scaled.clamp(0.0, 1.0);
@@ -211,6 +370,7 @@ fn run_audio_thread(
     rx: Receiver<AudioCommand>,
     state: Arc<Mutex<PlaybackState>>,
     spectrum: Arc<Mutex<SpectrumData>>,
+    shared_eq: Arc<Mutex<SharedEq>>,
     app_handle: Option<AppHandle>,
 ) {
     let stream_res = OutputStream::try_default();
@@ -224,7 +384,8 @@ fn run_audio_thread(
         }
     };
 
-    let sample_ring: Arc<Mutex<VecDeque<f32>>> = Arc::new(Mutex::new(VecDeque::with_capacity(RING_CAP)));
+    let sample_ring: Arc<Mutex<VecDeque<f32>>> =
+        Arc::new(Mutex::new(VecDeque::with_capacity(RING_CAP)));
     let mut planner = FftPlanner::<f32>::new();
     let fft = planner.plan_fft_forward(FFT_SIZE);
     let hann_window: Vec<f32> = (0..FFT_SIZE)
@@ -262,6 +423,7 @@ fn run_audio_thread(
                                         let tapped = SpectrumTapSource::new(
                                             source.convert_samples::<f32>(),
                                             Arc::clone(&sample_ring),
+                                            Arc::clone(&shared_eq),
                                         );
                                         new_sink.set_volume(current_volume);
                                         new_sink.append(tapped);
@@ -282,14 +444,16 @@ fn run_audio_thread(
                                     }
                                     Err(err) => {
                                         if let Ok(mut s) = state.lock() {
-                                            s.error = Some(format!("Failed to create audio sink: {err}"));
+                                            s.error =
+                                                Some(format!("Failed to create audio sink: {err}"));
                                             s.is_playing = false;
                                         }
                                     }
                                 },
                                 Err(err) => {
                                     if let Ok(mut s) = state.lock() {
-                                        s.error = Some(format!("Failed to decode audio file: {err}"));
+                                        s.error =
+                                            Some(format!("Failed to decode audio file: {err}"));
                                         s.is_playing = false;
                                     }
                                 }
@@ -382,7 +546,6 @@ fn run_audio_thread(
             }
         }
 
-        // Compute live FFT bands when playing, or decay smoothly when idle
         if playing_now {
             let window_samples: Vec<f32> = if let Ok(buf) = sample_ring.lock() {
                 if buf.len() >= FFT_SIZE {
@@ -405,7 +568,9 @@ fn run_audio_thread(
                         smoothed_bands[i] = smoothed_bands[i] * 0.78 + target * 0.22;
                     }
                 }
-                let raw_bass = (smoothed_bands[0] + smoothed_bands[1] + smoothed_bands[2] + smoothed_bands[3]) / 4.0;
+                let raw_bass =
+                    (smoothed_bands[0] + smoothed_bands[1] + smoothed_bands[2] + smoothed_bands[3])
+                        / 4.0;
                 smoothed_bass = smoothed_bass * 0.6 + raw_bass * 0.4;
             }
         } else {
@@ -450,7 +615,6 @@ mod tests {
             .map(|i| 0.5 * (1.0 - (2.0 * PI * i as f32 / (FFT_SIZE - 1) as f32).cos()))
             .collect();
 
-        // Generate a 440Hz sine wave at 44.1kHz
         let samples: Vec<f32> = (0..FFT_SIZE)
             .map(|i| (2.0 * PI * 440.0 * (i as f32) / 44100.0).sin())
             .collect();
@@ -458,5 +622,22 @@ mod tests {
         assert_eq!(bands.len(), BAND_COUNT);
         let max_val = bands.iter().copied().fold(0.0f32, f32::max);
         assert!(max_val > 0.2, "Expected noticeable FFT energy, got {max_val}");
+    }
+
+    #[test]
+    fn biquad_eq_boosts_target_frequency() {
+        let coeffs = BiquadCoeffs::peaking(1000.0, 44100.0, 6.0, 1.41);
+        let mut st = BiquadState::default();
+        let mut max_out = 0.0f32;
+        for i in 0..1024 {
+            let x = 0.25 * (2.0 * PI * 1000.0 * (i as f32) / 44100.0).sin();
+            let y = st.process(x, &coeffs);
+            assert!(y.is_finite());
+            if i > 256 {
+                max_out = max_out.max(y.abs());
+            }
+        }
+        // +6 dB should roughly double amplitude (~0.5)
+        assert!(max_out > 0.42, "Expected boosted peak > 0.42, got {max_out}");
     }
 }

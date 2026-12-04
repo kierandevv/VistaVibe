@@ -1,7 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
+import { LogicalSize } from "@tauri-apps/api/dpi";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import type { LibraryData, PlaybackState, Playlist } from "./types";
+import type { EqSettings, LibraryData, PlaybackState, Playlist } from "./types";
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -150,6 +151,32 @@ export const api = {
       };
     }
     return invoke<PlaybackState>("get_playback_state");
+  },
+
+  async getEq(): Promise<EqSettings> {
+    if (!isTauriRuntime()) {
+      return { enabled: false, gainsDb: new Array(10).fill(0) };
+    }
+    return invoke<EqSettings>("get_eq");
+  },
+
+  async setEq(settings: EqSettings): Promise<EqSettings> {
+    if (!isTauriRuntime()) return settings;
+    return invoke<EqSettings>("set_eq", { settings });
+  },
+
+  async setMiniMode(mini: boolean): Promise<void> {
+    if (!isTauriRuntime()) return;
+    const win = getCurrentWindow();
+    if (mini) {
+      await win.setMinSize(new LogicalSize(380, 118));
+      await win.setSize(new LogicalSize(430, 128));
+      await win.setAlwaysOnTop(true);
+    } else {
+      await win.setAlwaysOnTop(false);
+      await win.setMinSize(new LogicalSize(900, 620));
+      await win.setSize(new LogicalSize(1160, 760));
+    }
   },
 
   async minimizeWindow(): Promise<void> {
