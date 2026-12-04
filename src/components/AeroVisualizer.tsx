@@ -12,12 +12,40 @@ interface AeroVisualizerProps {
 interface BubbleParticle {
   x: number;
   y: number;
+  vx: number;
   radius: number;
   vy: number;
   wobblePhase: number;
   wobbleSpeed: number;
   alpha: number;
   hueShift: number;
+}
+
+interface RippleRing {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+  alpha: number;
+  lineWidth: number;
+}
+
+interface Droplet {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  alpha: number;
+}
+
+interface Sparkle {
+  x: number;
+  y: number;
+  size: number;
+  alpha: number;
+  life: number;
+  maxLife: number;
 }
 
 const THEME_PALETTES: Record<
@@ -88,8 +116,13 @@ export function AeroVisualizer({
     const displayBands = new Float32Array(32);
     const peaks = new Float32Array(32);
     const bubbles: BubbleParticle[] = [];
+    const ripples: RippleRing[] = [];
+    const droplets: Droplet[] = [];
+    const sparkles: Sparkle[] = [];
+    const pointer = { x: -9999, y: -9999, active: false };
     let smoothBass = 0;
     let prevBass = 0;
+    let smoothTreble = 0;
     let rafId = 0;
     let time = 0;
 
@@ -108,19 +141,102 @@ export function AeroVisualizer({
     const ro = new ResizeObserver(resize);
     if (canvas.parentElement) ro.observe(canvas.parentElement);
 
-    const spawnBubble = (w: number, h: number, energy: number) => {
-      if (bubbles.length > 65) return;
+    const spawnBubble = (w: number, h: number, energy: number, customX?: number, customY?: number) => {
+      if (bubbles.length > 78) return;
       bubbles.push({
-        x: Math.random() * w,
-        y: h + 20 + Math.random() * 40,
-        radius: 8 + Math.random() * 24 + energy * 18,
-        vy: 0.7 + Math.random() * 1.4 + energy * 2.2,
+        x: customX ?? Math.random() * w,
+        y: customY ?? h + 20 + Math.random() * 40,
+        vx: (Math.random() - 0.5) * 0.4,
+        radius: 9 + Math.random() * 24 + energy * 18,
+        vy: 0.75 + Math.random() * 1.45 + energy * 2.2,
         wobblePhase: Math.random() * Math.PI * 2,
-        wobbleSpeed: 0.02 + Math.random() * 0.03,
-        alpha: 0.45 + Math.random() * 0.4,
+        wobbleSpeed: 0.02 + Math.random() * 0.032,
+        alpha: 0.5 + Math.random() * 0.4,
         hueShift: Math.random(),
       });
     };
+
+    const popBubbleAt = (x: number, y: number, radius: number) => {
+      ripples.push({
+        x,
+        y,
+        radius: radius * 0.7,
+        maxRadius: radius * 2.6 + 24,
+        alpha: 0.85,
+        lineWidth: 2.2,
+      });
+      const count = Math.min(10, Math.max(5, Math.round(radius / 4)));
+      for (let k = 0; k < count; k++) {
+        const angle = (Math.PI * 2 * k) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 1.4 + Math.random() * 2.8;
+        droplets.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.5,
+          radius: 1.8 + Math.random() * 2.4,
+          alpha: 0.9,
+        });
+      }
+    };
+
+    const spawnSparkle = (w: number, h: number) => {
+      if (sparkles.length > 48) return;
+      sparkles.push({
+        x: Math.random() * w,
+        y: Math.random() * h * 0.82,
+        size: 3 + Math.random() * 6,
+        alpha: 0.9,
+        life: 0,
+        maxLife: 28 + Math.random() * 34,
+      });
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = e.clientX - rect.left;
+      pointer.y = e.clientY - rect.top;
+      pointer.active = true;
+    };
+
+    const handlePointerLeave = () => {
+      pointer.active = false;
+    };
+
+    const handleClick = (e: MouseEvent) => {
+      if (modeRef.current !== "bubbles") return;
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      let poppedAny = false;
+
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        const b = bubbles[i];
+        const bx = b.x + Math.sin(b.wobblePhase) * 14;
+        const dist = Math.hypot(bx - cx, b.y - cy);
+        if (dist <= b.radius + 36) {
+          popBubbleAt(bx, b.y, b.radius);
+          bubbles.splice(i, 1);
+          poppedAny = true;
+        }
+      }
+
+      if (!poppedAny) {
+        ripples.push({
+          x: cx,
+          y: cy,
+          radius: 8,
+          maxRadius: 68,
+          alpha: 0.72,
+          lineWidth: 2,
+        });
+        spawnBubble(rect.width, rect.height, Math.max(0.3, smoothBass), cx, cy);
+      }
+    };
+
+    canvas.addEventListener("pointermove", handlePointerMove);
+    canvas.addEventListener("pointerleave", handlePointerLeave);
+    canvas.addEventListener("click", handleClick);
 
     const drawLiquidAurora = (w: number, h: number, palette: (typeof THEME_PALETTES)[AeroTheme]) => {
       // Soft central bass-reactive glass orb glow
@@ -251,42 +367,110 @@ export function AeroVisualizer({
     };
 
     const drawBubbleReef = (w: number, h: number, palette: (typeof THEME_PALETTES)[AeroTheme]) => {
-      // Sunlit underwater light shafts
+      // Soft shimmering water surface band at top
+      const surfaceGrad = ctx.createLinearGradient(0, 0, 0, 68);
+      surfaceGrad.addColorStop(0, "rgba(255, 255, 255, 0.24)");
+      surfaceGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = surfaceGrad;
+      ctx.fillRect(0, 0, w, 68);
+
+      // Sunlit underwater light shafts (brighten gently with treble)
       ctx.save();
       for (let i = 0; i < 5; i++) {
-        const rx = w * (0.12 + i * 0.2) + Math.sin(time * 0.4 + i) * 24;
-        const rayGrad = ctx.createLinearGradient(rx, 0, rx + 70, h * 0.85);
+        const rx = w * (0.12 + i * 0.2) + Math.sin(time * 0.45 + i) * 26;
+        const rayGrad = ctx.createLinearGradient(rx, 0, rx + 70, h * 0.88);
         rayGrad.addColorStop(0, palette.ray);
         rayGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
         ctx.fillStyle = rayGrad;
         ctx.beginPath();
-        ctx.moveTo(rx - 26, 0);
-        ctx.lineTo(rx + 26, 0);
-        ctx.lineTo(rx + 110, h);
-        ctx.lineTo(rx - 40, h);
+        ctx.moveTo(rx - 28, 0);
+        ctx.lineTo(rx + 28, 0);
+        ctx.lineTo(rx + 118, h);
+        ctx.lineTo(rx - 44, h);
         ctx.closePath();
         ctx.fill();
       }
       ctx.restore();
 
-      // Spawn bubbles continuously + burst on bass hits
+      // Spawn bubbles continuously + beat bursts + bass-drop shockwaves
       const bassDelta = smoothBass - prevBass;
-      if (Math.random() < 0.08 + smoothBass * 0.35) {
+      if (Math.random() < 0.09 + smoothBass * 0.38) {
         spawnBubble(w, h, smoothBass);
       }
-      if (bassDelta > 0.06 && smoothBass > 0.28) {
+      if (bassDelta > 0.055 && smoothBass > 0.26) {
         spawnBubble(w, h, smoothBass);
         spawnBubble(w, h, smoothBass);
+      }
+      if (bassDelta > 0.095 && smoothBass > 0.36) {
+        // Big bass drop: caustic shockwave + pop a large bubble near top
+        ripples.push({
+          x: w * 0.5,
+          y: h * 0.52,
+          radius: 26,
+          maxRadius: Math.min(w, h) * 0.52,
+          alpha: 0.55,
+          lineWidth: 2.8,
+        });
+        const popIdx = bubbles.findIndex((b) => b.radius > 24 && b.y < h * 0.55);
+        if (popIdx !== -1) {
+          const popped = bubbles[popIdx];
+          const px = popped.x + Math.sin(popped.wobblePhase) * 14;
+          popBubbleAt(px, popped.y, popped.radius);
+          bubbles.splice(popIdx, 1);
+        }
       }
 
+      // Treble-driven 4-point Frutiger Aero sparkles
+      if (smoothTreble > 0.14 && Math.random() < 0.15 + smoothTreble * 0.65) {
+        spawnSparkle(w, h);
+      }
+      for (let i = sparkles.length - 1; i >= 0; i--) {
+        const s = sparkles[i];
+        s.life += 1;
+        if (s.life >= s.maxLife) {
+          sparkles.splice(i, 1);
+          continue;
+        }
+        const progress = s.life / s.maxLife;
+        const twinkle = Math.sin(progress * Math.PI);
+        const sz = s.size * (0.6 + twinkle * 0.7);
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * twinkle})`;
+        ctx.beginPath();
+        ctx.moveTo(0, -sz);
+        ctx.quadraticCurveTo(sz * 0.18, -sz * 0.18, sz, 0);
+        ctx.quadraticCurveTo(sz * 0.18, sz * 0.18, 0, sz);
+        ctx.quadraticCurveTo(-sz * 0.18, sz * 0.18, -sz, 0);
+        ctx.quadraticCurveTo(-sz * 0.18, -sz * 0.18, 0, -sz);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Update & draw bubbles with mouse current deflection + iridescent gloss
       for (let i = bubbles.length - 1; i >= 0; i--) {
         const b = bubbles[i];
-        b.y -= b.vy * (1 + smoothBass * 1.4);
+        b.y -= b.vy * (1 + smoothBass * 1.45);
+        b.x += b.vx;
+        b.vx *= 0.96;
         b.wobblePhase += b.wobbleSpeed;
         const bx = b.x + Math.sin(b.wobblePhase) * 14;
-        const rad = b.radius * (1 + smoothBass * 0.16);
+        const rad = b.radius * (1 + smoothBass * 0.18);
 
-        if (b.y + rad < -20) {
+        // Gentle mouse water-current push
+        if (pointer.active) {
+          const dx = bx - pointer.x;
+          const dy = b.y - pointer.y;
+          const dist = Math.hypot(dx, dy);
+          const influence = rad + 72;
+          if (dist > 1 && dist < influence) {
+            const push = ((influence - dist) / influence) * 1.6;
+            b.vx += (dx / dist) * push * 0.35;
+            b.y += (dy / dist) * push * 0.35;
+          }
+        }
+
+        if (b.y + rad < -24) {
           bubbles.splice(i, 1);
           continue;
         }
@@ -299,32 +483,79 @@ export function AeroVisualizer({
           b.y,
           rad
         );
-        grad.addColorStop(0, `rgba(255, 255, 255, ${0.88 * b.alpha})`);
-        grad.addColorStop(0.28, `rgba(200, 250, 255, ${0.26 * b.alpha})`);
-        grad.addColorStop(0.75, `rgba(60, 220, 255, ${0.14 * b.alpha})`);
-        grad.addColorStop(1, `rgba(255, 255, 255, ${0.55 * b.alpha})`);
+        const tintColor =
+          b.hueShift > 0.5
+            ? `rgba(80, 255, 215, ${0.2 * b.alpha})`
+            : `rgba(70, 215, 255, ${0.2 * b.alpha})`;
+        grad.addColorStop(0, `rgba(255, 255, 255, ${0.9 * b.alpha})`);
+        grad.addColorStop(0.26, `rgba(215, 252, 255, ${0.28 * b.alpha})`);
+        grad.addColorStop(0.72, tintColor);
+        grad.addColorStop(1, `rgba(255, 255, 255, ${0.62 * b.alpha})`);
 
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(bx, b.y, rad, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = `rgba(255, 255, 255, ${0.55 * b.alpha})`;
-        ctx.lineWidth = 1.25;
+        // Crisp iridescent rim
+        ctx.strokeStyle =
+          b.hueShift > 0.5
+            ? `rgba(175, 255, 235, ${0.68 * b.alpha})`
+            : `rgba(210, 248, 255, ${0.68 * b.alpha})`;
+        ctx.lineWidth = 1.35;
         ctx.stroke();
 
-        // Tiny glossy crescent specular highlight
-        ctx.fillStyle = `rgba(255, 255, 255, ${0.78 * b.alpha})`;
+        // Glossy crescent specular highlight
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.84 * b.alpha})`;
         ctx.beginPath();
         ctx.ellipse(
           bx - rad * 0.3,
           b.y - rad * 0.32,
-          rad * 0.24,
+          rad * 0.25,
           rad * 0.12,
           -Math.PI / 4,
           0,
           Math.PI * 2
         );
+        ctx.fill();
+
+        // Tiny secondary lower-right bounce highlight
+        ctx.fillStyle = `rgba(190, 255, 245, ${0.45 * b.alpha})`;
+        ctx.beginPath();
+        ctx.arc(bx + rad * 0.32, b.y + rad * 0.34, Math.max(1.5, rad * 0.08), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Expanding glossy water ripple rings
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const r = ripples[i];
+        r.radius += (r.maxRadius - r.radius) * 0.12 + 1.1;
+        r.alpha *= 0.92;
+        if (r.alpha < 0.02 || r.radius >= r.maxRadius) {
+          ripples.splice(i, 1);
+          continue;
+        }
+        ctx.strokeStyle = `rgba(225, 252, 255, ${r.alpha})`;
+        ctx.lineWidth = r.lineWidth;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Popped bubble droplet spray
+      for (let i = droplets.length - 1; i >= 0; i--) {
+        const d = droplets[i];
+        d.x += d.vx;
+        d.y += d.vy;
+        d.vy += 0.05;
+        d.alpha *= 0.93;
+        if (d.alpha < 0.03) {
+          droplets.splice(i, 1);
+          continue;
+        }
+        ctx.fillStyle = `rgba(235, 254, 255, ${d.alpha})`;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
         ctx.fill();
       }
     };
@@ -338,6 +569,12 @@ export function AeroVisualizer({
       const latest = spectrumRef.current;
       prevBass = smoothBass;
       smoothBass += (latest.bass - smoothBass) * 0.22;
+
+      let trebleSum = 0;
+      for (let i = 20; i < 32; i++) {
+        trebleSum += latest.bands[i] ?? 0;
+      }
+      smoothTreble += (trebleSum / 12 - smoothTreble) * 0.25;
 
       for (let i = 0; i < 32; i++) {
         const target = latest.bands[i] ?? 0;
@@ -366,6 +603,9 @@ export function AeroVisualizer({
     rafId = window.requestAnimationFrame(render);
     return () => {
       window.cancelAnimationFrame(rafId);
+      canvas.removeEventListener("pointermove", handlePointerMove);
+      canvas.removeEventListener("pointerleave", handlePointerLeave);
+      canvas.removeEventListener("click", handleClick);
       ro.disconnect();
     };
   }, [spectrumRef]);
