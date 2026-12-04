@@ -495,21 +495,23 @@ input {
   gap: 7px;
   padding: 8px 13px;
   border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.68);
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.46) 0%,
-    rgba(160, 238, 255, 0.28) 48%,
-    rgba(12, 146, 222, 0.44) 51%,
+    rgba(255, 255, 255, 0.48) 0%,
+    rgba(160, 238, 255, 0.28) 49%,
+    rgba(12, 146, 222, 0.44) 50%,
     rgba(6, 108, 186, 0.58) 100%
   );
+  background-clip: padding-box;
+  overflow: hidden;
   color: #ffffff;
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 600;
   text-shadow: 0 1px 3px rgba(0, 36, 72, 0.65);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 1px 1px rgba(255, 255, 255, 0.85),
     0 3px 10px rgba(0, 44, 88, 0.24);
   cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.16s ease, filter 0.16s ease;
@@ -1060,14 +1062,19 @@ input {
   width: 34px;
   height: 30px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.62);
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.36) 0%,
-    rgba(255, 255, 255, 0.12) 48%,
-    rgba(0, 44, 84, 0.34) 52%,
-    rgba(0, 32, 64, 0.48) 100%
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.16) 49%,
+    rgba(0, 52, 96, 0.36) 50%,
+    rgba(0, 36, 72, 0.5) 100%
   );
+  background-clip: padding-box;
+  overflow: hidden;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.75),
+    0 2px 6px rgba(0, 28, 56, 0.25);
   color: #ffffff;
   display: grid;
   place-items: center;
@@ -1093,8 +1100,10 @@ input {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.85);
+  border: 2px solid rgba(255, 255, 255, 0.88);
   background: var(--orb-gradient);
+  background-clip: padding-box;
+  overflow: hidden;
   color: #ffffff;
   display: grid;
   place-items: center;
@@ -1155,6 +1164,8 @@ input {
   -webkit-appearance: none;
   appearance: none;
   flex: 1;
+  min-width: 0;
+  width: 100%;
   height: 8px;
   border-radius: 999px;
   background: rgba(4, 24, 46, 0.52);
@@ -1186,7 +1197,8 @@ input {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
 }
 
 .mini-eq {
@@ -1236,7 +1248,10 @@ input {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 132px;
+  width: 148px;
+  max-width: 100%;
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 /* Playing Indicator in Table */
