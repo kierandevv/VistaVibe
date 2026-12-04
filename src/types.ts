@@ -36,12 +36,20 @@ export interface PlaybackState {
   error: string | null;
 }
 
+export interface SpectrumData {
+  bands: number[];
+  bass: number;
+  isPlaying: boolean;
+}
+
 export type AeroTheme = "aurora" | "meadow" | "aqua" | "midnight";
+export type VisualizerMode = "aurora" | "spectrum" | "bubbles";
 export type RepeatMode = "off" | "all" | "one";
 export type SortField = "title" | "artist" | "album" | "duration" | "added";
 
 export type ActiveView =
   | { type: "all" }
+  | { type: "visualizer" }
   | { type: "albums" }
   | { type: "album"; album: string; artist: string }
   | { type: "artists" }

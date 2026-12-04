@@ -35,6 +35,24 @@ pub struct LibraryData {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct SpectrumData {
+    pub bands: Vec<f32>,
+    pub bass: f32,
+    pub is_playing: bool,
+}
+
+impl Default for SpectrumData {
+    fn default() -> Self {
+        Self {
+            bands: vec![0.0; 32],
+            bass: 0.0,
+            is_playing: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PlaybackState {
     pub current_track_id: Option<String>,
     pub is_playing: bool,

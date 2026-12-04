@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArrowLeft,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { api, isTauriRuntime } from "./api";
 import { AeroBackdrop } from "./components/AeroBackdrop";
+import { AeroVisualizer } from "./components/AeroVisualizer";
 import { Sidebar } from "./components/Sidebar";
 import { Titlebar } from "./components/Titlebar";
 import { TransportDock } from "./components/TransportDock";
@@ -26,6 +28,7 @@ import type {
   PlaybackState,
   RepeatMode,
   SortField,
+  SpectrumData,
   Track,
 } from "./types";
 import { formatDuration, formatTotalDuration } from "./utils";
@@ -63,7 +66,13 @@ export function App() {
   const [isBusy, setIsBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [playlistMenuTrackId, setPlaylistMenuTrackId] = useState<string | null>(null);
+  const [eqLevels, setEqLevels] = useState<[number, number, number, number]>([0, 0, 0, 0]);
 
+  const spectrumRef = useRef<SpectrumData>({
+    bands: new Array(32).fill(0),
+    bass: 0,
+    isPlaying: false,
+  });
   const prevVolumeRef = useRef(0.85);
   const handledEndedRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
@@ -288,6 +297,30 @@ export function App() {
     }
   }, [playback.isPlaying, playback.isPaused, playback.currentTrackId, queueTracks, playTrackById]);
 
+  // Listen to live Rust FFT spectrum frames
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let unlisten: (() => void) | undefined;
+    void listen<SpectrumData>("spectrum-frame", (event) => {
+      const data = event.payload;
+      spectrumRef.current = data;
+      const b = data.bands;
+      if (b && b.length >= 24) {
+        setEqLevels([
+          (b[1] + b[2] + b[3]) / 3,
+          (b[6] + b[8] + b[10]) / 3,
+          (b[14] + b[16] + b[18]) / 3,
+          (b[22] + b[25] + b[28]) / 3,
+        ]);
+      }
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, []);
+
   // Poll Rust audio engine state smoothly
   useEffect(() => {
     if (!isTauriRuntime()) return;
@@ -471,6 +504,8 @@ export function App() {
   const headingTitle =
     activeView.type === "all"
       ? "All Tracks"
+      : activeView.type === "visualizer"
+      ? "Frutiger Aero Visualizer"
       : activeView.type === "albums"
       ? "Albums"
       : activeView.type === "album"
@@ -531,7 +566,9 @@ export function App() {
               <div className="main-heading">
                 <h1>{headingTitle}</h1>
                 <p>
-                  {activeView.type === "albums"
+                  {activeView.type === "visualizer"
+                    ? "Real-time Rust FFT audio spectrum"
+                    : activeView.type === "albums"
                     ? `${albums.length} album(s)`
                     : activeView.type === "artists"
                     ? `${artists.length} artist(s)`
@@ -554,7 +591,7 @@ export function App() {
                 </button>
               )}
 
-              {activeView.type !== "folders" && (
+              {activeView.type !== "folders" && activeView.type !== "visualizer" && (
                 <div className="search-wrap">
                   <Search size={14} />
                   <input
@@ -587,9 +624,23 @@ export function App() {
             </div>
           </div>
 
-          <div className="main-scroll">
-            {/* Folders View */}
-            {activeView.type === "folders" ? (
+          <div
+            className="main-scroll"
+            style={
+              activeView.type === "visualizer"
+                ? { display: "flex", padding: "12px" }
+                : undefined
+            }
+          >
+            {/* Live Visualizer View */}
+            {activeView.type === "visualizer" ? (
+              <AeroVisualizer
+                spectrumRef={spectrumRef}
+                theme={theme}
+                currentTrack={currentTrack}
+                artworkUrl={artworkUrl}
+              />
+            ) : activeView.type === "folders" ? (
               library.folders.length === 0 ? (
                 <div className="empty-state">
                   <div className="empty-orb">
@@ -877,8 +928,10 @@ export function App() {
         currentTrack={currentTrack}
         artworkUrl={artworkUrl}
         playback={playback}
+        eqLevels={eqLevels}
         shuffle={shuffle}
         repeatMode={repeatMode}
+        onOpenVisualizer={() => setActiveView({ type: "visualizer" })}
         onTogglePlay={handleTogglePlay}
         onPrev={handlePrev}
         onNext={handleNext}

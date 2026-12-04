@@ -8,6 +8,7 @@ import {
   Music2,
   Plus,
   RefreshCw,
+  Sparkles,
   Trash2,
   Upload,
   Users,
@@ -72,6 +73,16 @@ export function Sidebar({
             <Music2 size={16} />
             <span>All Tracks</span>
             <span className="nav-count">{trackCount}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-item ${activeView.type === "visualizer" ? "active" : ""}`}
+            onClick={() => onSelectView({ type: "visualizer" })}
+          >
+            <Sparkles size={16} />
+            <span>Visualizer</span>
+            <span className="nav-count">Live</span>
           </button>
 
           <button

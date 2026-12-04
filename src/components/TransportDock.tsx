@@ -17,8 +17,10 @@ interface TransportDockProps {
   currentTrack: Track | null;
   artworkUrl: string | null;
   playback: PlaybackState;
+  eqLevels: [number, number, number, number];
   shuffle: boolean;
   repeatMode: RepeatMode;
+  onOpenVisualizer: () => void;
   onTogglePlay: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -33,8 +35,10 @@ export function TransportDock({
   currentTrack,
   artworkUrl,
   playback,
+  eqLevels,
   shuffle,
   repeatMode,
+  onOpenVisualizer,
   onTogglePlay,
   onPrev,
   onNext,
@@ -146,17 +150,30 @@ export function TransportDock({
         </div>
       </div>
 
-      {/* Right: Mini Visualizer & Volume */}
+      {/* Right: Live Mini Visualizer & Volume */}
       <div className="dock-right">
-        <div
-          className={`mini-eq ${playback.isPlaying ? "active" : ""}`}
-          aria-hidden="true"
+        <button
+          type="button"
+          className="mini-eq"
+          title="Open Frutiger Aero Visualizer"
+          onClick={onOpenVisualizer}
+          style={{
+            background: "transparent",
+            border: "none",
+            cursor: "pointer",
+          }}
         >
-          <span className="eq-bar" />
-          <span className="eq-bar" />
-          <span className="eq-bar" />
-          <span className="eq-bar" />
-        </div>
+          {eqLevels.map((lvl, idx) => (
+            <span
+              key={idx}
+              className="eq-bar"
+              style={{
+                height: `${Math.max(4, Math.round(lvl * 22))}px`,
+                transition: "height 60ms linear",
+              }}
+            />
+          ))}
+        </button>
 
         <div className="volume-wrap">
           <button

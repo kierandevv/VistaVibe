@@ -8,7 +8,7 @@ use tauri::{Manager, State};
 
 use crate::audio::{AudioCommand, AudioEngine};
 use crate::library::LibraryStore;
-use crate::models::{LibraryData, PlaybackState, Playlist};
+use crate::models::{LibraryData, PlaybackState, Playlist, SpectrumData};
 
 struct AppState {
     audio: AudioEngine,
@@ -196,6 +196,11 @@ fn get_playback_state(state: State<'_, AppState>) -> PlaybackState {
     state.audio.get_state()
 }
 
+#[tauri::command]
+fn get_spectrum(state: State<'_, AppState>) -> SpectrumData {
+    state.audio.get_spectrum()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -208,7 +213,7 @@ pub fn run() {
             let storage_path = app_data_dir.join("library.json");
 
             let app_state = AppState {
-                audio: AudioEngine::new(),
+                audio: AudioEngine::new(Some(app.handle().clone())),
                 library: Mutex::new(LibraryStore::load(storage_path)),
             };
 
@@ -235,6 +240,7 @@ pub fn run() {
             seek_playback,
             set_volume,
             get_playback_state,
+            get_spectrum,
         ])
         .run(tauri::generate_context!())
         .expect("error while running VistaVibe");
