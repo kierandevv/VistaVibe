@@ -1254,23 +1254,7 @@ export function App() {
                                 <ListPlus size={15} />
                               </button>
                               {playlistMenuTrackId === track.id && (
-                                <div
-                                  style={{
-                                    position: "absolute",
-                                    right: 0,
-                                    top: "100%",
-                                    zIndex: 20,
-                                    minWidth: 150,
-                                    padding: 6,
-                                    borderRadius: 10,
-                                    background: "rgba(6, 36, 66, 0.94)",
-                                    border: "1px solid rgba(255,255,255,0.45)",
-                                    boxShadow: "0 8px 20px rgba(0,0,0,0.4)",
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    gap: 3,
-                                  }}
-                                >
+                                <div className="playlist-popover">
                                   {library.playlists.map((pl) => (
                                     <button
                                       key={pl.id}

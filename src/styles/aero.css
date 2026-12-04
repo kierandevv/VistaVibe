@@ -914,8 +914,31 @@ input {
   color: var(--text-secondary);
   padding: 4px 6px;
   border-radius: 6px;
+  outline: none;
   cursor: pointer;
   transition: all 0.14s ease;
+}
+
+.mini-icon-btn:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+.playlist-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 25;
+  min-width: 156px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(6, 36, 66, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .mini-icon-btn:hover {
@@ -2483,6 +2506,12 @@ input {
   color: #0c2845;
   border-color: rgba(16, 152, 247, 0.35);
   box-shadow: 0 8px 24px rgba(12, 86, 148, 0.2);
+}
+
+[data-theme="sky"] .playlist-popover {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(16, 152, 247, 0.28);
+  box-shadow: 0 10px 26px rgba(12, 86, 148, 0.2);
 }
 
 /* Glossy Scrollbars */
