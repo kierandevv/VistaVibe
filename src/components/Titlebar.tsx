@@ -10,6 +10,7 @@ interface TitlebarProps {
 }
 
 const THEMES: { id: AeroTheme; label: string }[] = [
+  { id: "sky", label: "Aero Sky (Light Glass)" },
   { id: "aurora", label: "Vista Aurora" },
   { id: "meadow", label: "Meadow Breeze" },
   { id: "aqua", label: "Aqua Reef" },

@@ -362,6 +362,9 @@ input {
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
 }
 
+.theme-dot.sky {
+  background: linear-gradient(135deg, #ffffff 0%, #58d5ff 55%, #3be07c 100%);
+}
 .theme-dot.aurora {
   background: linear-gradient(135deg, #4ce8ff, #15d49f);
 }
@@ -2045,6 +2048,407 @@ input {
   box-shadow: 0 8px 24px rgba(0, 24, 52, 0.4);
   font-size: 13px;
   color: #ffffff;
+}
+
+/* =========================================================================
+   AERO SKY THEME (Bright Frosted-White Glass inspired by kieran-dev.com)
+   ========================================================================= */
+[data-theme="sky"] {
+  --bg-gradient: radial-gradient(circle at 18% 12%, #ffffff 0%, rgba(255, 255, 255, 0) 34%),
+    radial-gradient(circle at 82% 14%, #7cf7e4 0%, rgba(124, 247, 228, 0) 42%),
+    linear-gradient(180deg, #1b7ae3 0%, #3fb5f8 34%, #82e5ff 64%, #4bc9eb 82%, #1d9ed4 100%);
+  --glass-bg: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.82) 0%,
+    rgba(235, 251, 255, 0.7) 58%,
+    rgba(216, 246, 255, 0.66) 100%
+  );
+  --glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --glass-sidebar: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(236, 251, 255, 0.74) 60%,
+    rgba(222, 248, 255, 0.72) 100%
+  );
+  --glass-dock: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(232, 249, 255, 0.8) 52%,
+    rgba(208, 242, 255, 0.82) 100%
+  );
+  --glass-border: rgba(255, 255, 255, 0.92);
+  --glass-border-inner: rgba(255, 255, 255, 0.6);
+  --text-primary: #0c2845;
+  --text-secondary: #285175;
+  --text-muted: #537a9c;
+  --accent: #1098f7;
+  --accent-deep: #006fd6;
+  --accent-glow: rgba(16, 168, 255, 0.45);
+  --orb-gradient: radial-gradient(circle at 50% 88%, #70f7ff 0%, #17a5ff 44%, #0066d6 100%);
+  --row-hover: rgba(16, 152, 247, 0.09);
+  --row-active: linear-gradient(
+    180deg,
+    rgba(195, 238, 255, 0.92) 0%,
+    rgba(155, 224, 255, 0.86) 100%
+  );
+}
+
+/* Sunlit Sky + Clouds + Rolling Green Meadow Horizon */
+.aero-sky-landscape {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+[data-theme="sky"] .aero-sky-landscape {
+  opacity: 1;
+}
+
+.aero-cloud {
+  position: absolute;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(255, 255, 255, 0.65) 45%,
+    rgba(255, 255, 255, 0) 76%
+  );
+  filter: blur(10px);
+}
+
+.aero-cloud.c1 {
+  width: 340px;
+  height: 150px;
+  left: 4%;
+  top: 14%;
+}
+
+.aero-cloud.c2 {
+  width: 380px;
+  height: 165px;
+  right: 2%;
+  top: 24%;
+}
+
+.aero-cloud.c3 {
+  width: 260px;
+  height: 110px;
+  left: 34%;
+  top: 8%;
+  opacity: 0.72;
+}
+
+.aero-water-horizon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30%;
+  background: linear-gradient(
+    180deg,
+    rgba(116, 232, 255, 0.68) 0%,
+    rgba(30, 178, 232, 0.82) 55%,
+    rgba(12, 134, 206, 0.92) 100%
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.65);
+}
+
+.aero-meadow-hill {
+  position: absolute;
+  bottom: -68px;
+  height: 195px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 18%,
+    #b6ff4a 0%,
+    #52d42a 42%,
+    #1c9c24 100%
+  );
+  box-shadow: inset 0 8px 24px rgba(255, 255, 195, 0.55);
+}
+
+.aero-meadow-hill.left {
+  left: -12%;
+  width: 62%;
+  transform: rotate(3deg);
+}
+
+.aero-meadow-hill.right {
+  right: -14%;
+  width: 56%;
+  height: 175px;
+  transform: rotate(-4deg);
+}
+
+/* Light Frosted-White Glass Overrides for Aero Sky */
+[data-theme="sky"] .aero-titlebar {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(226, 246, 255, 0.82) 52%,
+    rgba(204, 238, 255, 0.84) 100%
+  );
+  border-bottom: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 18px rgba(14, 92, 160, 0.14);
+}
+
+[data-theme="sky"] .brand-title {
+  color: #0c2845;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="sky"] .brand-badge {
+  background: linear-gradient(180deg, #5ed0ff 0%, #1694f2 100%);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+[data-theme="sky"] .theme-pills {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(16, 130, 210, 0.22);
+}
+
+[data-theme="sky"] .win-btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(220, 242, 255, 0.82) 100%);
+  color: #16446b;
+}
+
+[data-theme="sky"] .win-btn:hover {
+  background: linear-gradient(180deg, #6bd2ff 0%, #1a98f5 100%);
+  color: #ffffff;
+}
+
+[data-theme="sky"] .win-btn.close {
+  color: #ffffff;
+}
+
+[data-theme="sky"] .glass-panel {
+  box-shadow:
+    0 12px 34px rgba(12, 86, 148, 0.18),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+[data-theme="sky"] .aero-main {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.82) 0%,
+    rgba(236, 251, 255, 0.74) 55%,
+    rgba(218, 246, 255, 0.72) 100%
+  );
+}
+
+[data-theme="sky"] .main-header {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(235, 250, 255, 0.42) 100%);
+  border-bottom-color: rgba(18, 128, 204, 0.14);
+}
+
+[data-theme="sky"] .main-heading h1 {
+  color: #0b2642;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="sky"] .nav-item {
+  color: #244b6e;
+}
+
+[data-theme="sky"] .nav-item:hover {
+  background: rgba(18, 148, 240, 0.11);
+  color: #0a2540;
+  border-color: rgba(18, 148, 240, 0.22);
+}
+
+[data-theme="sky"] .nav-item.active {
+  background: linear-gradient(180deg, #6bd2ff 0%, #24a3f8 49%, #0e86e6 51%, #0c78d6 100%);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.85),
+    0 4px 12px rgba(14, 134, 230, 0.34);
+}
+
+[data-theme="sky"] .nav-count {
+  background: rgba(255, 255, 255, 0.82);
+  color: #1c537e;
+  border: 1px solid rgba(16, 130, 210, 0.18);
+}
+
+[data-theme="sky"] .nav-item.active .nav-count {
+  background: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+[data-theme="sky"] .aero-btn {
+  background: linear-gradient(180deg, #74d6ff 0%, #24a5f9 49%, #0e88e8 51%, #0a74d1 100%);
+  border-color: rgba(255, 255, 255, 0.88);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    0 4px 12px rgba(14, 134, 230, 0.32);
+}
+
+[data-theme="sky"] .aero-btn.subtle {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(226, 246, 255, 0.88) 100%);
+  border-color: rgba(16, 130, 210, 0.24);
+  color: #164872;
+  text-shadow: none;
+  box-shadow: 0 2px 6px rgba(12, 86, 148, 0.1);
+}
+
+[data-theme="sky"] .aero-input,
+[data-theme="sky"] .aero-select {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(16, 130, 210, 0.28);
+  color: #0d2b48;
+  box-shadow: inset 0 1px 3px rgba(12, 86, 148, 0.12);
+}
+
+[data-theme="sky"] .aero-input::placeholder {
+  color: #658bad;
+}
+
+[data-theme="sky"] .aero-select option {
+  background: #ffffff;
+  color: #0d2b48;
+}
+
+[data-theme="sky"] .track-table th {
+  color: #4f779b;
+  border-bottom-color: rgba(16, 130, 210, 0.16);
+}
+
+[data-theme="sky"] .track-row td {
+  background: rgba(255, 255, 255, 0.45);
+  color: #295175;
+  border-color: rgba(255, 255, 255, 0.65);
+}
+
+[data-theme="sky"] .track-row:hover td {
+  background: rgba(255, 255, 255, 0.82);
+  color: #0a2540;
+}
+
+[data-theme="sky"] .track-row.playing td {
+  background: var(--row-active);
+  color: #0a2540;
+  border-color: rgba(16, 152, 247, 0.42);
+}
+
+[data-theme="sky"] .track-primary-title,
+[data-theme="sky"] .now-title,
+[data-theme="sky"] .queue-item-title,
+[data-theme="sky"] .aero-card-title,
+[data-theme="sky"] .empty-state h2 {
+  color: #0c2845;
+  text-shadow: none;
+}
+
+[data-theme="sky"] .format-badge {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(16, 130, 210, 0.24);
+  color: #165485;
+}
+
+[data-theme="sky"] .aero-card,
+[data-theme="sky"] .radio-card,
+[data-theme="sky"] .album-hero,
+[data-theme="sky"] .folder-item {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(228, 248, 255, 0.72) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 18px rgba(12, 86, 148, 0.12);
+}
+
+[data-theme="sky"] .pill-ctrl {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(218, 242, 255, 0.88) 100%);
+  border-color: rgba(16, 130, 210, 0.28);
+  color: #154a78;
+  box-shadow: 0 2px 6px rgba(12, 86, 148, 0.14);
+}
+
+[data-theme="sky"] .pill-ctrl:hover,
+[data-theme="sky"] .pill-ctrl.active {
+  background: linear-gradient(180deg, #6bd2ff 0%, #1592f0 100%);
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+[data-theme="sky"] .aero-range {
+  background: rgba(14, 96, 168, 0.18);
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 1px 3px rgba(12, 86, 148, 0.22);
+}
+
+[data-theme="sky"] .mini-icon-btn {
+  color: #2c5b82;
+}
+
+[data-theme="sky"] .mini-icon-btn:hover {
+  background: rgba(16, 152, 247, 0.14);
+  color: #0a2540;
+}
+
+[data-theme="sky"] .footer-icon {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(16, 130, 210, 0.2);
+}
+
+[data-theme="sky"] .sidebar-footer,
+[data-theme="sky"] .queue-header {
+  border-color: rgba(16, 130, 210, 0.14);
+}
+
+[data-theme="sky"] .queue-item {
+  background: rgba(255, 255, 255, 0.56);
+}
+
+[data-theme="sky"] .queue-item:hover {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+[data-theme="sky"] .eq-sliders-panel,
+[data-theme="sky"] .lyrics-side,
+[data-theme="sky"] .lyrics-scroll {
+  background: rgba(255, 255, 255, 0.62);
+  border-color: rgba(255, 255, 255, 0.88);
+}
+
+[data-theme="sky"] .lyric-line {
+  color: rgba(28, 72, 108, 0.58);
+}
+
+[data-theme="sky"] .lyric-line.active {
+  color: #0b5ec2;
+  background: rgba(16, 152, 247, 0.12);
+  text-shadow: 0 0 14px rgba(16, 152, 247, 0.28);
+}
+
+[data-theme="sky"] .visualizer-stage {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 132, 232, 0.62) 0%,
+    rgba(16, 178, 224, 0.52) 60%,
+    rgba(24, 168, 124, 0.56) 100%
+  );
+}
+
+[data-theme="sky"] .visualizer-now-card {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: #ffffff;
+  color: #0c2845;
+}
+
+[data-theme="sky"] .aero-toast {
+  background: rgba(255, 255, 255, 0.94);
+  color: #0c2845;
+  border-color: rgba(16, 152, 247, 0.35);
+  box-shadow: 0 8px 24px rgba(12, 86, 148, 0.2);
 }
 
 /* Glossy Scrollbars */

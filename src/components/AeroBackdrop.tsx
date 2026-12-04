@@ -1,12 +1,12 @@
 const BUBBLES = [
-  { left: "5%", size: 48, duration: "19s", delay: "0s" },
-  { left: "14%", size: 22, duration: "14s", delay: "3.2s" },
-  { left: "26%", size: 72, duration: "24s", delay: "1.4s" },
-  { left: "41%", size: 30, duration: "16s", delay: "5.1s" },
-  { left: "55%", size: 58, duration: "21s", delay: "2.2s" },
-  { left: "69%", size: 24, duration: "13s", delay: "6.4s" },
-  { left: "81%", size: 84, duration: "26s", delay: "0.7s" },
-  { left: "92%", size: 36, duration: "17s", delay: "4.0s" },
+  { left: "5%", size: 52, duration: "20s", delay: "0s" },
+  { left: "15%", size: 24, duration: "15s", delay: "3.2s" },
+  { left: "27%", size: 74, duration: "25s", delay: "1.4s" },
+  { left: "42%", size: 32, duration: "17s", delay: "5.1s" },
+  { left: "56%", size: 60, duration: "22s", delay: "2.2s" },
+  { left: "70%", size: 26, duration: "14s", delay: "6.4s" },
+  { left: "82%", size: 82, duration: "26s", delay: "0.7s" },
+  { left: "93%", size: 38, duration: "18s", delay: "4.0s" },
 ];
 
 export function AeroBackdrop() {
@@ -16,6 +16,17 @@ export function AeroBackdrop() {
       <div className="aero-aurora-ribbon" />
       <div className="aero-aurora-ribbon second" />
       <div className="aero-glass-arc" />
+
+      {/* Sunlit Frutiger Aero Landscape Horizon (prominent in Aero Sky theme) */}
+      <div className="aero-sky-landscape">
+        <div className="aero-cloud c1" />
+        <div className="aero-cloud c2" />
+        <div className="aero-cloud c3" />
+        <div className="aero-water-horizon" />
+        <div className="aero-meadow-hill left" />
+        <div className="aero-meadow-hill right" />
+      </div>
+
       {BUBBLES.map((b, idx) => (
         <span
           key={idx}

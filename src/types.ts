@@ -70,7 +70,7 @@ export interface SpectrumData {
   isPlaying: boolean;
 }
 
-export type AeroTheme = "aurora" | "meadow" | "aqua" | "midnight";
+export type AeroTheme = "sky" | "aurora" | "meadow" | "aqua" | "midnight";
 export type VisualizerMode = "aurora" | "spectrum" | "bubbles";
 export type RepeatMode = "off" | "all" | "one";
 export type SortField = "title" | "artist" | "album" | "duration" | "added";

@@ -58,6 +58,13 @@ const THEME_PALETTES: Record<
     ray: string;
   }
 > = {
+  sky: {
+    primary: "rgba(22, 168, 255, 0.88)",
+    secondary: "rgba(38, 224, 146, 0.84)",
+    highlight: "rgba(255, 255, 255, 0.96)",
+    glow: "rgba(28, 174, 255, 0.58)",
+    ray: "rgba(255, 255, 255, 0.24)",
+  },
   aurora: {
     primary: "rgba(59, 232, 255, 0.85)",
     secondary: "rgba(52, 245, 185, 0.78)",

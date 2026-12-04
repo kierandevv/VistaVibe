@@ -64,8 +64,8 @@ const INITIAL_PLAYBACK: PlaybackState = {
 
 export function App() {
   const [theme, setTheme] = useState<AeroTheme>(() => {
-    const saved = localStorage.getItem("vistavibe-theme") as AeroTheme | null;
-    return saved ?? "aurora";
+    const saved = localStorage.getItem("vistavibe-theme-v2") as AeroTheme | null;
+    return saved ?? "sky";
   });
   const [library, setLibrary] = useState<LibraryData>(EMPTY_LIBRARY);
   const [activeView, setActiveView] = useState<ActiveView>({ type: "all" });
@@ -119,7 +119,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("vistavibe-theme", theme);
+    localStorage.setItem("vistavibe-theme-v2", theme);
   }, [theme]);
 
   // Sync saved EQ settings into the Rust audio engine on startup
