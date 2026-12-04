@@ -584,7 +584,8 @@ input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
+  white-space: nowrap;
   padding: 8px 13px;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.68);
@@ -2051,45 +2052,45 @@ input {
 }
 
 /* =========================================================================
-   AERO SKY THEME (Bright Frosted-White Glass inspired by kieran-dev.com)
+   AERO SKY THEME (Clear Luminous Glass inspired by kieran-dev.com)
    ========================================================================= */
 [data-theme="sky"] {
-  --bg-gradient: radial-gradient(circle at 18% 12%, #ffffff 0%, rgba(255, 255, 255, 0) 34%),
-    radial-gradient(circle at 82% 14%, #7cf7e4 0%, rgba(124, 247, 228, 0) 42%),
-    linear-gradient(180deg, #1b7ae3 0%, #3fb5f8 34%, #82e5ff 64%, #4bc9eb 82%, #1d9ed4 100%);
+  --bg-gradient: radial-gradient(circle at 16% 10%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 32%),
+    radial-gradient(circle at 82% 14%, rgba(72, 245, 218, 0.85) 0%, rgba(72, 245, 218, 0) 40%),
+    linear-gradient(180deg, #1268d6 0%, #2ca3f2 34%, #6ad8ff 64%, #32b8e6 82%, #1388c7 100%);
   --glass-bg: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.82) 0%,
-    rgba(235, 251, 255, 0.7) 58%,
-    rgba(216, 246, 255, 0.66) 100%
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(232, 250, 255, 0.44) 55%,
+    rgba(205, 244, 255, 0.38) 100%
   );
-  --glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --glass-bg-strong: rgba(255, 255, 255, 0.66);
   --glass-sidebar: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.84) 0%,
-    rgba(236, 251, 255, 0.74) 60%,
-    rgba(222, 248, 255, 0.72) 100%
+    rgba(255, 255, 255, 0.64) 0%,
+    rgba(230, 250, 255, 0.46) 58%,
+    rgba(208, 244, 255, 0.42) 100%
   );
   --glass-dock: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.9) 0%,
-    rgba(232, 249, 255, 0.8) 52%,
-    rgba(208, 242, 255, 0.82) 100%
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(226, 248, 255, 0.54) 52%,
+    rgba(196, 240, 255, 0.56) 100%
   );
-  --glass-border: rgba(255, 255, 255, 0.92);
-  --glass-border-inner: rgba(255, 255, 255, 0.6);
-  --text-primary: #0c2845;
-  --text-secondary: #285175;
-  --text-muted: #537a9c;
+  --glass-border: rgba(255, 255, 255, 0.85);
+  --glass-border-inner: rgba(255, 255, 255, 0.45);
+  --text-primary: #092440;
+  --text-secondary: #1e466b;
+  --text-muted: #3d698f;
   --accent: #1098f7;
   --accent-deep: #006fd6;
-  --accent-glow: rgba(16, 168, 255, 0.45);
+  --accent-glow: rgba(16, 168, 255, 0.5);
   --orb-gradient: radial-gradient(circle at 50% 88%, #70f7ff 0%, #17a5ff 44%, #0066d6 100%);
-  --row-hover: rgba(16, 152, 247, 0.09);
+  --row-hover: rgba(255, 255, 255, 0.42);
   --row-active: linear-gradient(
     180deg,
-    rgba(195, 238, 255, 0.92) 0%,
-    rgba(155, 224, 255, 0.86) 100%
+    rgba(195, 238, 255, 0.82) 0%,
+    rgba(148, 220, 255, 0.76) 100%
   );
 }
 
@@ -2182,15 +2183,26 @@ input {
   transform: rotate(-4deg);
 }
 
-/* Light Frosted-White Glass Overrides for Aero Sky */
+/* Light Clear Glass Overrides for Aero Sky */
+[data-theme="sky"] .aero-workspace {
+  padding: 16px 18px 14px;
+  gap: 16px;
+}
+
+[data-theme="sky"] .aero-dock {
+  margin: 0 18px 16px;
+  backdrop-filter: blur(14px) saturate(165%);
+}
+
 [data-theme="sky"] .aero-titlebar {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(226, 246, 255, 0.82) 52%,
-    rgba(204, 238, 255, 0.84) 100%
+    rgba(255, 255, 255, 0.74) 0%,
+    rgba(220, 245, 255, 0.56) 52%,
+    rgba(195, 236, 255, 0.58) 100%
   );
-  border-bottom: 1px solid rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(14px) saturate(160%);
   box-shadow: 0 4px 18px rgba(14, 92, 160, 0.14);
 }
 
@@ -2221,27 +2233,35 @@ input {
 }
 
 [data-theme="sky"] .win-btn.close {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 148, 148, 0.88) 0%,
+    rgba(232, 68, 68, 0.88) 50%,
+    rgba(196, 28, 28, 0.94) 52%,
+    rgba(218, 48, 48, 0.95) 100%
+  );
   color: #ffffff;
 }
 
 [data-theme="sky"] .glass-panel {
+  backdrop-filter: blur(12px) saturate(165%);
   box-shadow:
-    0 12px 34px rgba(12, 86, 148, 0.18),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+    0 12px 32px rgba(10, 80, 142, 0.18),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.42);
 }
 
 [data-theme="sky"] .aero-main {
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.82) 0%,
-    rgba(236, 251, 255, 0.74) 55%,
-    rgba(218, 246, 255, 0.72) 100%
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(230, 249, 255, 0.46) 55%,
+    rgba(206, 243, 255, 0.42) 100%
   );
 }
 
 [data-theme="sky"] .main-header {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(235, 250, 255, 0.42) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.54) 0%, rgba(235, 250, 255, 0.18) 100%);
   border-bottom-color: rgba(18, 128, 204, 0.14);
 }
 
@@ -2321,14 +2341,14 @@ input {
 }
 
 [data-theme="sky"] .track-row td {
-  background: rgba(255, 255, 255, 0.45);
-  color: #295175;
-  border-color: rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.32);
+  color: #1c4469;
+  border-color: rgba(255, 255, 255, 0.55);
 }
 
 [data-theme="sky"] .track-row:hover td {
-  background: rgba(255, 255, 255, 0.82);
-  color: #0a2540;
+  background: rgba(255, 255, 255, 0.68);
+  color: #092440;
 }
 
 [data-theme="sky"] .track-row.playing td {
