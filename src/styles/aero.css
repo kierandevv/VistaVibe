@@ -138,6 +138,7 @@ input {
   height: 100%;
   display: flex;
   flex-direction: column;
+  color: var(--text-primary);
   background: var(--bg-gradient);
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.45);
@@ -2461,6 +2462,19 @@ input {
 [data-theme="sky"] .visualizer-now-card {
   background: rgba(255, 255, 255, 0.86);
   border-color: #ffffff;
+  color: #0c2845;
+}
+
+[data-theme="sky"] .visualizer-now-card .viz-sub {
+  color: #285175;
+}
+
+[data-theme="sky"] .eq-db-readout,
+[data-theme="sky"] .eq-freq-label,
+[data-theme="sky"] .eq-scale-col,
+[data-theme="sky"] .folder-path,
+[data-theme="sky"] .lyrics-track-title,
+[data-theme="sky"] .lyrics-placeholder {
   color: #0c2845;
 }
 
