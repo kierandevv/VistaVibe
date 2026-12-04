@@ -1,19 +1,21 @@
 const BUBBLES = [
-  { left: "6%", size: 42, duration: "17s", delay: "0s" },
-  { left: "16%", size: 22, duration: "13s", delay: "3s" },
-  { left: "28%", size: 64, duration: "22s", delay: "1.5s" },
-  { left: "44%", size: 28, duration: "15s", delay: "5s" },
-  { left: "58%", size: 52, duration: "19s", delay: "2s" },
-  { left: "71%", size: 20, duration: "12s", delay: "6.5s" },
-  { left: "82%", size: 74, duration: "24s", delay: "0.8s" },
-  { left: "92%", size: 34, duration: "16s", delay: "4.2s" },
+  { left: "5%", size: 48, duration: "19s", delay: "0s" },
+  { left: "14%", size: 22, duration: "14s", delay: "3.2s" },
+  { left: "26%", size: 72, duration: "24s", delay: "1.4s" },
+  { left: "41%", size: 30, duration: "16s", delay: "5.1s" },
+  { left: "55%", size: 58, duration: "21s", delay: "2.2s" },
+  { left: "69%", size: 24, duration: "13s", delay: "6.4s" },
+  { left: "81%", size: 84, duration: "26s", delay: "0.7s" },
+  { left: "92%", size: 36, duration: "17s", delay: "4.0s" },
 ];
 
 export function AeroBackdrop() {
   return (
     <div className="aero-backdrop" aria-hidden="true">
+      <div className="aero-sun-flare" />
       <div className="aero-aurora-ribbon" />
       <div className="aero-aurora-ribbon second" />
+      <div className="aero-glass-arc" />
       {BUBBLES.map((b, idx) => (
         <span
           key={idx}
