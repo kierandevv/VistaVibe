@@ -10,6 +10,29 @@ export interface Track {
   format: string;
   hasArtwork: boolean;
   addedAt: number;
+  favorite?: boolean;
+  playCount?: number;
+  lastPlayedAt?: number | null;
+}
+
+export interface LyricLine {
+  timeSecs: number | null;
+  text: string;
+}
+
+export interface LyricsData {
+  synced: boolean;
+  source: string;
+  lines: LyricLine[];
+}
+
+export interface RadioStation {
+  id: string;
+  name: string;
+  url: string;
+  tags: string;
+  country?: string;
+  bitrate?: number;
 }
 
 export interface Playlist {
@@ -54,8 +77,12 @@ export type SortField = "title" | "artist" | "album" | "duration" | "added";
 
 export type ActiveView =
   | { type: "all" }
+  | { type: "favorites" }
+  | { type: "recent" }
   | { type: "visualizer" }
+  | { type: "lyrics" }
   | { type: "equalizer" }
+  | { type: "radio" }
   | { type: "albums" }
   | { type: "album"; album: string; artist: string }
   | { type: "artists" }

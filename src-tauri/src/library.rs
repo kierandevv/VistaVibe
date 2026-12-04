@@ -7,11 +7,11 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::probe::Probe;
-use lofty::tag::Accessor;
+use lofty::tag::{Accessor, ItemKey};
 use uuid::Uuid;
 use walkdir::WalkDir;
 
-use crate::models::{LibraryData, Playlist, Track};
+use crate::models::{LibraryData, LyricLine, LyricsData, Playlist, Track};
 
 const SUPPORTED_EXTENSIONS: &[&str] = &["mp3", "flac", "wav", "ogg", "m4a", "aac", "opus"];
 
@@ -97,7 +97,101 @@ pub fn extract_track_metadata(path: &Path) -> Option<Track> {
         format,
         has_artwork,
         added_at: now_unix_secs(),
+        favorite: false,
+        play_count: 0,
+        last_played_at: None,
     })
+}
+
+pub fn parse_lrc(content: &str) -> LyricsData {
+    let mut lines: Vec<LyricLine> = Vec::new();
+    let mut has_timestamps = false;
+
+    for raw_line in content.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+
+        // Parse one or more leading [mm:ss.xx] tags
+        let mut rest = trimmed;
+        let mut timestamps: Vec<f64> = Vec::new();
+        while rest.starts_with('[') {
+            if let Some(end_idx) = rest.find(']') {
+                let tag = &rest[1..end_idx];
+                if let Some((m_str, s_str)) = tag.split_once(':') {
+                    if let (Ok(mins), Ok(secs)) = (m_str.parse::<f64>(), s_str.parse::<f64>()) {
+                        timestamps.push(mins * 60.0 + secs);
+                        has_timestamps = true;
+                        rest = &rest[end_idx + 1..];
+                        continue;
+                    }
+                }
+            }
+            break;
+        }
+
+        let text = rest.trim().to_string();
+        if !timestamps.is_empty() {
+            for ts in timestamps {
+                lines.push(LyricLine {
+                    time_secs: Some(ts),
+                    text: text.clone(),
+                });
+            }
+        } else if !trimmed.starts_with('[') {
+            lines.push(LyricLine {
+                time_secs: None,
+                text: trimmed.to_string(),
+            });
+        }
+    }
+
+    if has_timestamps {
+        lines.sort_by(|a, b| {
+            a.time_secs
+                .unwrap_or(f64::MAX)
+                .partial_cmp(&b.time_secs.unwrap_or(f64::MAX))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+    }
+
+    LyricsData {
+        synced: has_timestamps,
+        source: "lrc".to_string(),
+        lines,
+    }
+}
+
+pub fn read_track_lyrics(path: &Path) -> Option<LyricsData> {
+    // 1. Look for sidecar .lrc file
+    let lrc_path = path.with_extension("lrc");
+    if lrc_path.is_file() {
+        if let Ok(content) = fs::read_to_string(&lrc_path) {
+            let parsed = parse_lrc(&content);
+            if !parsed.lines.is_empty() {
+                return Some(parsed);
+            }
+        }
+    }
+
+    // 2. Fallback to embedded lyrics tag via lofty
+    let tagged_file = Probe::open(path).ok()?.read().ok()?;
+    let tag = tagged_file
+        .primary_tag()
+        .or_else(|| tagged_file.first_tag())?;
+    let raw_lyrics = tag.get_string(&ItemKey::Lyrics)?;
+    let trimmed = raw_lyrics.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+
+    let mut parsed = parse_lrc(trimmed);
+    parsed.source = "embedded".to_string();
+    if parsed.lines.is_empty() {
+        return None;
+    }
+    Some(parsed)
 }
 
 pub fn read_track_artwork_data_url(path: &Path) -> Option<String> {
@@ -409,6 +503,28 @@ impl LibraryStore {
         self.artwork_cache.insert(path.to_string(), art.clone());
         art
     }
+
+    pub fn toggle_favorite(&mut self, track_id: &str) -> Result<bool, String> {
+        let track = self
+            .data
+            .tracks
+            .iter_mut()
+            .find(|t| t.id == track_id)
+            .ok_or_else(|| "Track not found".to_string())?;
+        track.favorite = !track.favorite;
+        let state = track.favorite;
+        self.save()?;
+        Ok(state)
+    }
+
+    pub fn record_play(&mut self, track_id: &str) -> Result<(), String> {
+        if let Some(track) = self.data.tracks.iter_mut().find(|t| t.id == track_id) {
+            track.play_count = track.play_count.saturating_add(1);
+            track.last_played_at = Some(now_unix_secs());
+            let _ = self.save();
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -445,5 +561,16 @@ mod tests {
         assert!(store.data.playlists.is_empty());
 
         let _ = fs::remove_file(tmp);
+    }
+
+    #[test]
+    fn parse_lrc_handles_timestamps() {
+        let sample = "[ti:Test]\n[00:12.50]Hello Aero world\n[00:25.00]Crystal clear skies\n";
+        let parsed = parse_lrc(sample);
+        assert!(parsed.synced);
+        assert_eq!(parsed.lines.len(), 2);
+        assert_eq!(parsed.lines[0].text, "Hello Aero world");
+        assert!((parsed.lines[0].time_secs.unwrap() - 12.5).abs() < 0.01);
+        assert!((parsed.lines[1].time_secs.unwrap() - 25.0).abs() < 0.01);
     }
 }

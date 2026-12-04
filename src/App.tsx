@@ -8,6 +8,7 @@ import {
   FileAudio,
   FolderOpen,
   FolderPlus,
+  Heart,
   ListEnd,
   ListPlus,
   Music2,
@@ -22,6 +23,8 @@ import {
 import { api, isTauriRuntime } from "./api";
 import { AeroBackdrop } from "./components/AeroBackdrop";
 import { AeroEqualizer } from "./components/AeroEqualizer";
+import { AeroLyrics } from "./components/AeroLyrics";
+import { AeroRadio } from "./components/AeroRadio";
 import { AeroVisualizer } from "./components/AeroVisualizer";
 import { AlbumArt } from "./components/AlbumArt";
 import { QueueDrawer } from "./components/QueueDrawer";
@@ -34,6 +37,7 @@ import type {
   EqSettings,
   LibraryData,
   PlaybackState,
+  RadioStation,
   RepeatMode,
   SortField,
   SpectrumData,
@@ -92,7 +96,11 @@ export function App() {
   });
   const [manualQueueIds, setManualQueueIds] = useState<string[]>([]);
   const [eqLevels, setEqLevels] = useState<[number, number, number, number]>([0, 0, 0, 0]);
+  const [activeStation, setActiveStation] = useState<RadioStation | null>(null);
+  const [isRadioPlaying, setIsRadioPlaying] = useState(false);
+  const [sleepRemainingSecs, setSleepRemainingSecs] = useState<number | null>(null);
 
+  const radioAudioRef = useRef<HTMLAudioElement | null>(null);
   const spectrumRef = useRef<SpectrumData>({
     bands: new Array(32).fill(0),
     bass: 0,
@@ -242,11 +250,102 @@ export function App() {
       .sort((a, b) => a.artist.localeCompare(b.artist));
   }, [library.tracks]);
 
+  const stopRadio = useCallback(() => {
+    if (radioAudioRef.current) {
+      radioAudioRef.current.pause();
+      radioAudioRef.current.src = "";
+    }
+    setIsRadioPlaying(false);
+  }, []);
+
+  const playStation = useCallback(
+    async (station: RadioStation) => {
+      void api.pause();
+      if (!radioAudioRef.current) {
+        radioAudioRef.current = new Audio();
+      }
+      const audio = radioAudioRef.current;
+      audio.volume = playback.volume;
+      audio.src = station.url;
+      setActiveStation(station);
+      try {
+        await audio.play();
+        setIsRadioPlaying(true);
+        showToast(`Streaming ${station.name}`);
+      } catch (err) {
+        setIsRadioPlaying(false);
+        showToast(`Stream failed: ${String(err)}`);
+      }
+    },
+    [playback.volume, showToast]
+  );
+
+  // Feed smooth animated spectrum when Internet Radio is playing so Visualizer & dock react
+  useEffect(() => {
+    if (!isRadioPlaying) return;
+    let phase = 0;
+    const id = window.setInterval(() => {
+      phase += 0.18;
+      const bands = new Array(32).fill(0).map((_, i) => {
+        const wave =
+          0.32 +
+          0.26 * Math.sin(phase * 1.1 + i * 0.35) +
+          0.18 * Math.cos(phase * 1.9 - i * 0.22);
+        return Math.max(0.06, Math.min(0.95, wave * (1 - i * 0.015)));
+      });
+      const bass = (bands[0] + bands[1] + bands[2] + bands[3]) / 4;
+      spectrumRef.current = { bands, bass, isPlaying: true };
+      setEqLevels([bands[2], bands[8], bands[16], bands[24]]);
+    }, 50);
+    return () => window.clearInterval(id);
+  }, [isRadioPlaying]);
+
+  // Sleep Timer countdown
+  useEffect(() => {
+    if (sleepRemainingSecs === null) return;
+    const id = window.setInterval(() => {
+      setSleepRemainingSecs((prev) => {
+        if (prev === null) return null;
+        if (prev <= 1) {
+          void api.pause();
+          stopRadio();
+          showToast("Sleep timer finished — playback paused");
+          return null;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [sleepRemainingSecs !== null, stopRadio, showToast]);
+
+  const cycleSleepTimer = useCallback(() => {
+    const steps = [null, 15 * 60, 30 * 60, 45 * 60, 60 * 60];
+    setSleepRemainingSecs((curr) => {
+      if (curr === null) {
+        showToast("Sleep timer set for 15 minutes");
+        return steps[1];
+      }
+      const nextStep = steps.find((s): s is number => s !== null && s > curr);
+      if (nextStep === undefined) {
+        showToast("Sleep timer turned off");
+        return null;
+      }
+      showToast(`Sleep timer set for ${Math.round(nextStep / 60)} minutes`);
+      return nextStep;
+    });
+  }, [showToast]);
+
   // Visible tracks for the current view
   const visibleTracks = useMemo(() => {
     let list: Track[] = [];
     if (activeView.type === "all") {
       list = library.tracks;
+    } else if (activeView.type === "favorites") {
+      list = library.tracks.filter((t) => Boolean(t.favorite));
+    } else if (activeView.type === "recent") {
+      list = library.tracks
+        .filter((t) => Boolean(t.lastPlayedAt))
+        .sort((a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0));
     } else if (activeView.type === "album") {
       list = library.tracks.filter(
         (t) => t.album === activeView.album && t.artist === activeView.artist
@@ -271,6 +370,10 @@ export function App() {
           t.album.toLowerCase().includes(q) ||
           t.format.toLowerCase().includes(q)
       );
+    }
+
+    if (activeView.type === "recent") {
+      return list;
     }
 
     const sorted = [...list];
@@ -324,16 +427,21 @@ export function App() {
 
   const playTrackById = useCallback(
     async (trackId: string) => {
+      stopRadio();
       handledEndedRef.current = false;
       try {
         await api.playTrack(trackId);
-        const st = await api.getPlaybackState();
+        const [st, updatedLib] = await Promise.all([
+          api.getPlaybackState(),
+          api.getLibrary(),
+        ]);
         setPlayback(st);
+        setLibrary(updatedLib);
       } catch (err) {
         showToast(`Playback error: ${String(err)}`);
       }
     },
-    [showToast]
+    [showToast, stopRadio]
   );
 
   const handleNext = useCallback(() => {
@@ -377,6 +485,10 @@ export function App() {
   }, [queueTracks, playback.positionSecs, playback.currentTrackId, playTrackById]);
 
   const handleTogglePlay = useCallback(() => {
+    if (isRadioPlaying) {
+      stopRadio();
+      return;
+    }
     if (playback.isPlaying) {
       void api.pause().then(() => api.getPlaybackState().then(setPlayback));
     } else if (playback.isPaused && playback.currentTrackId) {
@@ -384,7 +496,15 @@ export function App() {
     } else if (queueTracks.length > 0) {
       void playTrackById(playback.currentTrackId ?? queueTracks[0].id);
     }
-  }, [playback.isPlaying, playback.isPaused, playback.currentTrackId, queueTracks, playTrackById]);
+  }, [
+    isRadioPlaying,
+    stopRadio,
+    playback.isPlaying,
+    playback.isPaused,
+    playback.currentTrackId,
+    queueTracks,
+    playTrackById,
+  ]);
 
   // Listen to live Rust FFT spectrum frames
   useEffect(() => {
@@ -568,7 +688,19 @@ export function App() {
   const handleVolumeChange = (vol: number) => {
     if (vol > 0) prevVolumeRef.current = vol;
     setPlayback((p) => ({ ...p, volume: vol }));
+    if (radioAudioRef.current) {
+      radioAudioRef.current.volume = vol;
+    }
     void api.setVolume(vol);
+  };
+
+  const handleToggleFavorite = async (trackId: string) => {
+    try {
+      const updated = await api.toggleFavorite(trackId);
+      setLibrary(updated);
+    } catch (err) {
+      showToast(`Error: ${String(err)}`);
+    }
   };
 
   const handleToggleMute = () => {
@@ -593,10 +725,18 @@ export function App() {
   const headingTitle =
     activeView.type === "all"
       ? "All Tracks"
+      : activeView.type === "favorites"
+      ? "Favorite Tracks"
+      : activeView.type === "recent"
+      ? "Recently Played"
       : activeView.type === "visualizer"
       ? "Frutiger Aero Visualizer"
+      : activeView.type === "lyrics"
+      ? "Synced Aero Lyrics"
       : activeView.type === "equalizer"
       ? "10-Band Aero Equalizer"
+      : activeView.type === "radio"
+      ? "Internet Radio"
       : activeView.type === "albums"
       ? "Albums"
       : activeView.type === "album"
@@ -680,6 +820,7 @@ export function App() {
             setPlaylistMenuTrackId(null);
           }}
           trackCount={library.tracks.length}
+          favoriteCount={library.tracks.filter((t) => Boolean(t.favorite)).length}
           albumCount={albums.length}
           artistCount={artists.length}
           folderCount={library.folders.length}
@@ -691,6 +832,7 @@ export function App() {
           onDeletePlaylist={(id) => void handleDeletePlaylist(id)}
           onImportM3u={() => void handleImportM3u()}
           eqEnabled={eq.enabled}
+          isRadioPlaying={isRadioPlaying}
           isBusy={isBusy}
         />
 
@@ -716,6 +858,10 @@ export function App() {
                 <p>
                   {activeView.type === "visualizer"
                     ? "Real-time Rust FFT audio spectrum"
+                    : activeView.type === "lyrics"
+                    ? "Synchronized .lrc & embedded lyrics"
+                    : activeView.type === "radio"
+                    ? "Free Radio Browser streams & curated Aero stations"
                     : activeView.type === "equalizer"
                     ? eq.enabled
                       ? "Live 10-band biquad DSP active"
@@ -745,6 +891,8 @@ export function App() {
 
               {activeView.type !== "folders" &&
                 activeView.type !== "visualizer" &&
+                activeView.type !== "lyrics" &&
+                activeView.type !== "radio" &&
                 activeView.type !== "equalizer" && (
                 <div className="search-wrap">
                   <Search size={14} />
@@ -793,6 +941,23 @@ export function App() {
                 theme={theme}
                 currentTrack={currentTrack}
                 artworkUrl={artworkUrl}
+              />
+            ) : activeView.type === "lyrics" ? (
+              <AeroLyrics
+                currentTrack={currentTrack}
+                artworkUrl={artworkUrl}
+                positionSecs={playback.positionSecs}
+                onSeek={(secs) => {
+                  setPlayback((p) => ({ ...p, positionSecs: secs }));
+                  void api.seek(secs);
+                }}
+              />
+            ) : activeView.type === "radio" ? (
+              <AeroRadio
+                activeStation={activeStation}
+                isRadioPlaying={isRadioPlaying}
+                onPlayStation={(st) => void playStation(st)}
+                onStopRadio={stopRadio}
               />
             ) : activeView.type === "equalizer" ? (
               <AeroEqualizer eq={eq} onChange={setEq} />
@@ -1049,6 +1214,18 @@ export function App() {
                           <button
                             type="button"
                             className="mini-icon-btn"
+                            title={track.favorite ? "Remove from Favorites" : "Add to Favorites"}
+                            onClick={() => void handleToggleFavorite(track.id)}
+                          >
+                            <Heart
+                              size={14}
+                              color={track.favorite ? "#ff6b9d" : "currentColor"}
+                              fill={track.favorite ? "#ff6b9d" : "none"}
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            className="mini-icon-btn"
                             title="Add to Up Next Queue"
                             onClick={() => enqueueTrack(track)}
                           >
@@ -1148,6 +1325,8 @@ export function App() {
 
       <TransportDock
         currentTrack={currentTrack}
+        activeStation={activeStation}
+        isRadioPlaying={isRadioPlaying}
         artworkUrl={artworkUrl}
         playback={playback}
         eqLevels={eqLevels}
@@ -1155,6 +1334,8 @@ export function App() {
         repeatMode={repeatMode}
         queueOpen={queueOpen}
         manualQueueCount={manualQueueIds.length}
+        sleepRemainingSecs={sleepRemainingSecs}
+        onCycleSleepTimer={cycleSleepTimer}
         onToggleQueue={() => setQueueOpen((o) => !o)}
         onOpenVisualizer={() => setActiveView({ type: "visualizer" })}
         onTogglePlay={handleTogglePlay}

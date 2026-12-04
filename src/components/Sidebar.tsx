@@ -1,12 +1,16 @@
 import { useState } from "react";
 import {
+  Clock,
   Disc3,
   FileAudio,
   FolderOpen,
   FolderPlus,
+  Heart,
   ListMusic,
+  Mic2,
   Music2,
   Plus,
+  Radio,
   RefreshCw,
   Sliders,
   Sparkles,
@@ -20,6 +24,7 @@ interface SidebarProps {
   activeView: ActiveView;
   onSelectView: (view: ActiveView) => void;
   trackCount: number;
+  favoriteCount: number;
   albumCount: number;
   artistCount: number;
   folderCount: number;
@@ -31,6 +36,7 @@ interface SidebarProps {
   onDeletePlaylist: (playlistId: string) => void;
   onImportM3u: () => void;
   eqEnabled: boolean;
+  isRadioPlaying: boolean;
   isBusy: boolean;
 }
 
@@ -38,6 +44,7 @@ export function Sidebar({
   activeView,
   onSelectView,
   trackCount,
+  favoriteCount,
   albumCount,
   artistCount,
   folderCount,
@@ -49,6 +56,7 @@ export function Sidebar({
   onDeletePlaylist,
   onImportM3u,
   eqEnabled,
+  isRadioPlaying,
   isBusy,
 }: SidebarProps) {
   const [creating, setCreating] = useState(false);
@@ -80,6 +88,25 @@ export function Sidebar({
 
           <button
             type="button"
+            className={`nav-item ${activeView.type === "favorites" ? "active" : ""}`}
+            onClick={() => onSelectView({ type: "favorites" })}
+          >
+            <Heart size={16} />
+            <span>Favorites</span>
+            <span className="nav-count">{favoriteCount}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-item ${activeView.type === "recent" ? "active" : ""}`}
+            onClick={() => onSelectView({ type: "recent" })}
+          >
+            <Clock size={16} />
+            <span>Recently Played</span>
+          </button>
+
+          <button
+            type="button"
             className={`nav-item ${activeView.type === "visualizer" ? "active" : ""}`}
             onClick={() => onSelectView({ type: "visualizer" })}
           >
@@ -90,12 +117,31 @@ export function Sidebar({
 
           <button
             type="button"
+            className={`nav-item ${activeView.type === "lyrics" ? "active" : ""}`}
+            onClick={() => onSelectView({ type: "lyrics" })}
+          >
+            <Mic2 size={16} />
+            <span>Lyrics</span>
+          </button>
+
+          <button
+            type="button"
             className={`nav-item ${activeView.type === "equalizer" ? "active" : ""}`}
             onClick={() => onSelectView({ type: "equalizer" })}
           >
             <Sliders size={16} />
             <span>Equalizer</span>
             <span className="nav-count">{eqEnabled ? "On" : "Off"}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-item ${activeView.type === "radio" ? "active" : ""}`}
+            onClick={() => onSelectView({ type: "radio" })}
+          >
+            <Radio size={16} />
+            <span>Internet Radio</span>
+            {isRadioPlaying && <span className="nav-count">LIVE</span>}
           </button>
 
           <button

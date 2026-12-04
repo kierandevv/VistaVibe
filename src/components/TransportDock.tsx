@@ -1,8 +1,10 @@
 import {
   Disc3,
   ListMusic,
+  Moon,
   Pause,
   Play,
+  Radio,
   Repeat,
   Repeat1,
   Shuffle,
@@ -11,11 +13,13 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import type { PlaybackState, RepeatMode, Track } from "../types";
+import type { PlaybackState, RadioStation, RepeatMode, Track } from "../types";
 import { formatDuration } from "../utils";
 
 interface TransportDockProps {
   currentTrack: Track | null;
+  activeStation: RadioStation | null;
+  isRadioPlaying: boolean;
   artworkUrl: string | null;
   playback: PlaybackState;
   eqLevels: [number, number, number, number];
@@ -23,6 +27,8 @@ interface TransportDockProps {
   repeatMode: RepeatMode;
   queueOpen: boolean;
   manualQueueCount: number;
+  sleepRemainingSecs: number | null;
+  onCycleSleepTimer: () => void;
   onToggleQueue: () => void;
   onOpenVisualizer: () => void;
   onTogglePlay: () => void;
@@ -37,6 +43,8 @@ interface TransportDockProps {
 
 export function TransportDock({
   currentTrack,
+  activeStation,
+  isRadioPlaying,
   artworkUrl,
   playback,
   eqLevels,
@@ -44,6 +52,8 @@ export function TransportDock({
   repeatMode,
   queueOpen,
   manualQueueCount,
+  sleepRemainingSecs,
+  onCycleSleepTimer,
   onToggleQueue,
   onOpenVisualizer,
   onTogglePlay,
@@ -58,30 +68,50 @@ export function TransportDock({
   const duration = playback.durationSecs || currentTrack?.durationSecs || 0;
   const position = Math.min(playback.positionSecs, duration || playback.positionSecs);
   const progressPct = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
+  const isAnythingPlaying = playback.isPlaying || isRadioPlaying;
 
   return (
     <footer className="aero-dock">
       {/* Left: Now Playing */}
       <div className="dock-now-playing">
         <div className="jewel-art">
-          {artworkUrl ? (
+          {isRadioPlaying && activeStation ? (
+            <Radio size={28} color="#ffffff" strokeWidth={1.8} />
+          ) : artworkUrl ? (
             <img src={artworkUrl} alt={currentTrack?.album ?? "Album cover"} />
           ) : (
             <Disc3 size={30} color="#ffffff" strokeWidth={1.7} />
           )}
         </div>
         <div className="now-meta">
-          <div className="now-title" title={currentTrack?.title ?? "Ready to Play"}>
-            {currentTrack ? currentTrack.title : "VistaVibe Ready"}
+          <div
+            className="now-title"
+            title={
+              isRadioPlaying && activeStation
+                ? activeStation.name
+                : currentTrack?.title ?? "Ready to Play"
+            }
+          >
+            {isRadioPlaying && activeStation
+              ? activeStation.name
+              : currentTrack
+              ? currentTrack.title
+              : "VistaVibe Ready"}
           </div>
           <div className="now-artist">
-            {currentTrack ? currentTrack.artist : "Select a track to begin"}
+            {isRadioPlaying && activeStation
+              ? "Live Internet Radio"
+              : currentTrack
+              ? currentTrack.artist
+              : "Select a track to begin"}
           </div>
-          {currentTrack && (
+          {isRadioPlaying && activeStation ? (
+            <div className="now-album">{activeStation.tags}</div>
+          ) : currentTrack ? (
             <div className="now-album">
               {currentTrack.album} • {currentTrack.format}
             </div>
-          )}
+          ) : null}
         </div>
       </div>
 
@@ -109,10 +139,10 @@ export function TransportDock({
           <button
             type="button"
             className="play-orb"
-            title={playback.isPlaying ? "Pause (Space)" : "Play (Space)"}
+            title={isAnythingPlaying ? "Pause (Space)" : "Play (Space)"}
             onClick={onTogglePlay}
           >
-            {playback.isPlaying ? (
+            {isAnythingPlaying ? (
               <Pause size={21} fill="#ffffff" />
             ) : (
               <Play size={21} fill="#ffffff" style={{ marginLeft: 2 }} />
@@ -157,8 +187,21 @@ export function TransportDock({
         </div>
       </div>
 
-      {/* Right: Queue, Live Mini Visualizer & Volume */}
+      {/* Right: Sleep Timer, Queue, Live Mini Visualizer & Volume */}
       <div className="dock-right">
+        <button
+          type="button"
+          className={`pill-ctrl ${sleepRemainingSecs !== null ? "active" : ""}`}
+          title={
+            sleepRemainingSecs !== null
+              ? `Sleep Timer: ${formatDuration(sleepRemainingSecs)} left (click to cycle)`
+              : "Sleep Timer: Off (click for 15 / 30 / 45 / 60 min)"
+          }
+          onClick={onCycleSleepTimer}
+        >
+          <Moon size={13} />
+        </button>
+
         <button
           type="button"
           className={`pill-ctrl ${queueOpen ? "active" : ""}`}

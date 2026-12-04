@@ -1,14 +1,17 @@
 # VistaVibe
 
-An open-source, Frutiger Aero themed local PC music player built with **Rust** and **Tauri v2**.
+An open-source, **Frutiger Aero** themed local PC music player built with **Rust** and **Tauri v2**.
 
 ## Features
 
 - **Authentic Frutiger Aero UI:** Frosted glass panels, glossy specular highlights, animated bokeh bubbles & aurora ribbons, custom Vista-style Aero titlebar, and a WMP 11–inspired glowing Play/Pause glass orb.
 - **4 Built-in Aero Themes:** *Vista Aurora*, *Meadow Breeze*, *Aqua Reef*, and *Midnight Aero*.
-- **Rust Audio Engine:** Powered by `rodio` + `symphonia` supporting **MP3, FLAC, WAV, OGG, M4A, AAC, and OPUS**.
-- **Local Music Library:** Recursive folder scanning, drag-and-drop files or folders, automatic tag & embedded album art reading via `lofty`, instant search, sorting, and Album / Artist / Folder views.
-- **Playlists:** Create & manage playlists, plus `.m3u` playlist import and export.
+- **Real-Time Rust FFT Visualizer:** 3 switchable 60 FPS modes powered by `rustfft` — **Liquid Aurora**, **Aqua Spectrum**, and interactive **Bubble Reef** (mouse water currents, click-to-pop ripples, bass shockwaves, and treble sparkles).
+- **Live 10-Band Rust Biquad Equalizer:** Real-time DSP (`32 Hz` – `16 kHz`, `±12 dB`) with presets (*Crystal Aero*, *Bass Boost*, *Vocal Clarity*, *Electronic*, *Late Night*, *Flat*).
+- **Local Music Library:** MP3, FLAC, WAV, OGG, M4A, AAC, and OPUS via `rodio` + `symphonia`; recursive folder scanning, drag-and-drop import, lazy-loaded album cover art (`lofty`), Favorites, Recently Played, Up Next queue drawer, and `.m3u` playlist import/export.
+- **Synced Aero Lyrics:** Reads sidecar `.lrc` files and embedded lyrics tags with auto-scrolling glow and click-to-seek.
+- **Internet Radio:** Curated Frutiger Aero / Ambient / Lo-Fi stations plus live Radio Browser search.
+- **Desktop Polish:** Floating always-on-top **Aero Mini-Player**, **Sleep Timer**, and native **Windows System Tray** controls.
 
 ## Prerequisites
 
@@ -23,11 +26,13 @@ npm install
 npm run tauri dev
 ```
 
-## Build Installer
+## Build Standalone Windows Installer
 
 ```bash
 npm run tauri build
 ```
+
+Installers are generated in `src-tauri/target/release/bundle/`.
 
 ## License
 

@@ -14,6 +14,27 @@ pub struct Track {
     pub format: String,
     pub has_artwork: bool,
     pub added_at: u64,
+    #[serde(default)]
+    pub favorite: bool,
+    #[serde(default)]
+    pub play_count: u32,
+    #[serde(default)]
+    pub last_played_at: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricLine {
+    pub time_secs: Option<f64>,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsData {
+    pub synced: bool,
+    pub source: String,
+    pub lines: Vec<LyricLine>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

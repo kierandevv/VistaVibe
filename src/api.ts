@@ -2,7 +2,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import type { EqSettings, LibraryData, PlaybackState, Playlist } from "./types";
+import type {
+  EqSettings,
+  LibraryData,
+  LyricsData,
+  PlaybackState,
+  Playlist,
+} from "./types";
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -63,6 +69,15 @@ export const api = {
   async getTrackArtwork(path: string): Promise<string | null> {
     if (!isTauriRuntime()) return null;
     return invoke<string | null>("get_track_artwork", { path });
+  },
+
+  async getTrackLyrics(path: string): Promise<LyricsData | null> {
+    if (!isTauriRuntime()) return null;
+    return invoke<LyricsData | null>("get_track_lyrics", { path });
+  },
+
+  async toggleFavorite(trackId: string): Promise<LibraryData> {
+    return invoke<LibraryData>("toggle_favorite", { trackId });
   },
 
   async createPlaylist(name: string): Promise<Playlist> {

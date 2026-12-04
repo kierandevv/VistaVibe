@@ -2,6 +2,7 @@ mod audio;
 mod library;
 mod models;
 
+use std::path::Path;
 use std::sync::Mutex;
 
 use tauri::menu::{Menu, MenuItem};
@@ -9,8 +10,8 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{Manager, State};
 
 use crate::audio::{AudioCommand, AudioEngine};
-use crate::library::LibraryStore;
-use crate::models::{EqSettings, LibraryData, PlaybackState, Playlist, SpectrumData};
+use crate::library::{read_track_lyrics, LibraryStore};
+use crate::models::{EqSettings, LibraryData, LyricsData, PlaybackState, Playlist, SpectrumData};
 
 struct AppState {
     audio: AudioEngine,
@@ -73,6 +74,21 @@ fn get_track_artwork(path: String, state: State<'_, AppState>) -> Result<Option<
         .lock()
         .map_err(|_| "Library lock poisoned".to_string())?;
     Ok(lib.get_artwork(&path))
+}
+
+#[tauri::command]
+fn get_track_lyrics(path: String) -> Option<LyricsData> {
+    read_track_lyrics(Path::new(&path))
+}
+
+#[tauri::command]
+fn toggle_favorite(track_id: String, state: State<'_, AppState>) -> Result<LibraryData, String> {
+    let mut lib = state
+        .library
+        .lock()
+        .map_err(|_| "Library lock poisoned".to_string())?;
+    lib.toggle_favorite(&track_id)?;
+    Ok(lib.data.clone())
 }
 
 #[tauri::command]
@@ -148,17 +164,21 @@ fn import_playlist_m3u(m3u_path: String, state: State<'_, AppState>) -> Result<L
 #[tauri::command]
 fn play_track(track_id: String, state: State<'_, AppState>) -> Result<(), String> {
     let (path, duration_secs) = {
-        let lib = state
+        let mut lib = state
             .library
             .lock()
             .map_err(|_| "Library lock poisoned".to_string())?;
-        let track = lib
-            .data
-            .tracks
-            .iter()
-            .find(|t| t.id == track_id)
-            .ok_or_else(|| "Track not found in library".to_string())?;
-        (track.path.clone(), track.duration_secs)
+        let (path, duration_secs) = {
+            let track = lib
+                .data
+                .tracks
+                .iter()
+                .find(|t| t.id == track_id)
+                .ok_or_else(|| "Track not found in library".to_string())?;
+            (track.path.clone(), track.duration_secs)
+        };
+        let _ = lib.record_play(&track_id);
+        (path, duration_secs)
     };
 
     state.audio.send(AudioCommand::Play {
@@ -292,6 +312,8 @@ pub fn run() {
             rescan_library,
             remove_folder,
             get_track_artwork,
+            get_track_lyrics,
+            toggle_favorite,
             create_playlist,
             delete_playlist,
             add_track_to_playlist,
