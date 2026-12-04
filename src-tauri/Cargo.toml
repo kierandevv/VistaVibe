@@ -1,0 +1,25 @@
+[package]
+name = "vistavibe"
+version = "0.1.0"
+description = "VistaVibe — Open-source Frutiger Aero local music player built with Rust and Tauri"
+authors = ["VistaVibe Contributors"]
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "vistavibe_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rodio = { version = "0.20", features = ["symphonia-all"] }
+lofty = "0.22"
+walkdir = "2"
+base64 = "0.22"
+uuid = { version = "1", features = ["v4"] }

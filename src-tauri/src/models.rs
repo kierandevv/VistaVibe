@@ -1,0 +1,62 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Track {
+    pub id: String,
+    pub path: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub track_number: Option<u32>,
+    pub year: Option<u32>,
+    pub duration_secs: f64,
+    pub format: String,
+    pub has_artwork: bool,
+    pub added_at: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Playlist {
+    pub id: String,
+    pub name: String,
+    pub track_ids: Vec<String>,
+    pub created_at: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryData {
+    pub folders: Vec<String>,
+    pub tracks: Vec<Track>,
+    pub playlists: Vec<Playlist>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackState {
+    pub current_track_id: Option<String>,
+    pub is_playing: bool,
+    pub is_paused: bool,
+    pub position_secs: f64,
+    pub duration_secs: f64,
+    pub volume: f32,
+    pub ended: bool,
+    pub error: Option<String>,
+}
+
+impl Default for PlaybackState {
+    fn default() -> Self {
+        Self {
+            current_track_id: None,
+            is_playing: false,
+            is_paused: false,
+            position_secs: 0.0,
+            duration_secs: 0.0,
+            volume: 0.85,
+            ended: false,
+            error: None,
+        }
+    }
+}
