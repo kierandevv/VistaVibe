@@ -105,13 +105,6 @@ export function TransportDock({
               ? currentTrack.artist
               : "Select a track to begin"}
           </div>
-          {isRadioPlaying && activeStation ? (
-            <div className="now-album">{activeStation.tags}</div>
-          ) : currentTrack ? (
-            <div className="now-album">
-              {currentTrack.album} • {currentTrack.format}
-            </div>
-          ) : null}
         </div>
       </div>
 

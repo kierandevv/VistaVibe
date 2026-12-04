@@ -1160,13 +1160,11 @@ export function App() {
                 <table className="track-table">
                 <thead>
                   <tr>
-                    <th style={{ width: 42 }}>#</th>
-                    <th>Title</th>
-                    <th>Artist</th>
+                    <th style={{ width: 40 }}>#</th>
+                    <th>Track</th>
                     <th>Album</th>
-                    <th style={{ width: 76 }}>Format</th>
-                    <th style={{ width: 68 }}>Time</th>
-                    <th style={{ width: 104, textAlign: "right" }}>Actions</th>
+                    <th style={{ width: 64 }}>Time</th>
+                    <th style={{ width: 108, textAlign: "right" }}></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1192,17 +1190,16 @@ export function App() {
                             idx + 1
                           )}
                         </td>
-                        <td className="track-title-cell" title={track.title}>
-                          {track.title}
-                        </td>
-                        <td className="track-sub-cell" title={track.artist}>
-                          {track.artist}
+                        <td className="track-title-cell">
+                          <div className="track-primary-title" title={track.title}>
+                            {track.title}
+                          </div>
+                          <div className="track-secondary-artist" title={track.artist}>
+                            {track.artist}
+                          </div>
                         </td>
                         <td className="track-sub-cell" title={track.album}>
                           {track.album}
-                        </td>
-                        <td>
-                          <span className="format-badge">{track.format}</span>
                         </td>
                         <td style={{ fontVariantNumeric: "tabular-nums" }}>
                           {formatDuration(track.durationSecs)}
