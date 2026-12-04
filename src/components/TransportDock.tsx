@@ -1,5 +1,6 @@
 import {
   Disc3,
+  ListMusic,
   Pause,
   Play,
   Repeat,
@@ -20,6 +21,9 @@ interface TransportDockProps {
   eqLevels: [number, number, number, number];
   shuffle: boolean;
   repeatMode: RepeatMode;
+  queueOpen: boolean;
+  manualQueueCount: number;
+  onToggleQueue: () => void;
   onOpenVisualizer: () => void;
   onTogglePlay: () => void;
   onPrev: () => void;
@@ -38,6 +42,9 @@ export function TransportDock({
   eqLevels,
   shuffle,
   repeatMode,
+  queueOpen,
+  manualQueueCount,
+  onToggleQueue,
   onOpenVisualizer,
   onTogglePlay,
   onPrev,
@@ -150,8 +157,22 @@ export function TransportDock({
         </div>
       </div>
 
-      {/* Right: Live Mini Visualizer & Volume */}
+      {/* Right: Queue, Live Mini Visualizer & Volume */}
       <div className="dock-right">
+        <button
+          type="button"
+          className={`pill-ctrl ${queueOpen ? "active" : ""}`}
+          title={
+            manualQueueCount > 0
+              ? `Up Next Queue (${manualQueueCount} queued)`
+              : "Up Next Queue"
+          }
+          onClick={onToggleQueue}
+          style={{ position: "relative" }}
+        >
+          <ListMusic size={14} />
+        </button>
+
         <button
           type="button"
           className="mini-eq"

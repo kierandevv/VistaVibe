@@ -8,6 +8,7 @@ import {
   FileAudio,
   FolderOpen,
   FolderPlus,
+  ListEnd,
   ListPlus,
   Music2,
   Play,
@@ -18,6 +19,8 @@ import {
 import { api, isTauriRuntime } from "./api";
 import { AeroBackdrop } from "./components/AeroBackdrop";
 import { AeroVisualizer } from "./components/AeroVisualizer";
+import { AlbumArt } from "./components/AlbumArt";
+import { QueueDrawer } from "./components/QueueDrawer";
 import { Sidebar } from "./components/Sidebar";
 import { Titlebar } from "./components/Titlebar";
 import { TransportDock } from "./components/TransportDock";
@@ -66,6 +69,8 @@ export function App() {
   const [isBusy, setIsBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [playlistMenuTrackId, setPlaylistMenuTrackId] = useState<string | null>(null);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [manualQueueIds, setManualQueueIds] = useState<string[]>([]);
   const [eqLevels, setEqLevels] = useState<[number, number, number, number]>([0, 0, 0, 0]);
 
   const spectrumRef = useRef<SpectrumData>({
@@ -153,16 +158,35 @@ export function App() {
     };
   }, [currentTrack?.id, currentTrack?.path, currentTrack?.hasArtwork]);
 
-  // Derived Albums & Artists
+  // Derived Albums & Artists (keep first track with artwork for each album cover)
   const albums = useMemo(() => {
-    const map = new Map<string, { album: string; artist: string; count: number }>();
+    const map = new Map<
+      string,
+      {
+        album: string;
+        artist: string;
+        count: number;
+        samplePath: string;
+        hasArtwork: boolean;
+      }
+    >();
     for (const t of library.tracks) {
       const key = `${t.album}:::${t.artist}`;
       const existing = map.get(key);
       if (existing) {
         existing.count += 1;
+        if (!existing.hasArtwork && t.hasArtwork) {
+          existing.samplePath = t.path;
+          existing.hasArtwork = true;
+        }
       } else {
-        map.set(key, { album: t.album, artist: t.artist, count: 1 });
+        map.set(key, {
+          album: t.album,
+          artist: t.artist,
+          count: 1,
+          samplePath: t.path,
+          hasArtwork: t.hasArtwork,
+        });
       }
     }
     return Array.from(map.values()).sort((a, b) => a.album.localeCompare(b.album));
@@ -240,6 +264,30 @@ export function App() {
 
   const queueTracks = visibleTracks.length > 0 ? visibleTracks : library.tracks;
 
+  const manualQueueTracks = useMemo(
+    () =>
+      manualQueueIds
+        .map((id) => trackMap.get(id))
+        .filter((t): t is Track => Boolean(t)),
+    [manualQueueIds, trackMap]
+  );
+
+  const upNextTracks = useMemo(() => {
+    if (queueTracks.length === 0) return [];
+    const idx = queueTracks.findIndex((t) => t.id === playback.currentTrackId);
+    if (idx === -1) return queueTracks;
+    const after = queueTracks.slice(idx + 1);
+    return repeatMode === "all" ? [...after, ...queueTracks.slice(0, idx)] : after;
+  }, [queueTracks, playback.currentTrackId, repeatMode]);
+
+  const enqueueTrack = useCallback(
+    (track: Track) => {
+      setManualQueueIds((prev) => [...prev, track.id]);
+      showToast(`Added "${track.title}" to Up Next`);
+    },
+    [showToast]
+  );
+
   const playTrackById = useCallback(
     async (trackId: string) => {
       handledEndedRef.current = false;
@@ -255,6 +303,13 @@ export function App() {
   );
 
   const handleNext = useCallback(() => {
+    if (manualQueueIds.length > 0) {
+      const [nextId, ...rest] = manualQueueIds;
+      setManualQueueIds(rest);
+      void playTrackById(nextId);
+      return;
+    }
+
     if (queueTracks.length === 0) return;
     if (shuffle && queueTracks.length > 1) {
       const candidates = queueTracks.filter((t) => t.id !== playback.currentTrackId);
@@ -271,7 +326,7 @@ export function App() {
     } else if (repeatMode === "all") {
       void playTrackById(queueTracks[0].id);
     }
-  }, [queueTracks, shuffle, playback.currentTrackId, repeatMode, playTrackById]);
+  }, [manualQueueIds, queueTracks, shuffle, playback.currentTrackId, repeatMode, playTrackById]);
 
   const handlePrev = useCallback(() => {
     if (queueTracks.length === 0) return;
@@ -710,9 +765,12 @@ export function App() {
                           })
                         }
                       >
-                        <div className="aero-card-art">
-                          <Disc3 size={48} color="#ffffff" strokeWidth={1.5} />
-                        </div>
+                        <AlbumArt
+                          trackPath={a.samplePath}
+                          hasArtwork={a.hasArtwork}
+                          alt={a.album}
+                          iconSize={48}
+                        />
                         <div className="aero-card-title" title={a.album}>
                           {a.album}
                         </div>
@@ -799,7 +857,41 @@ export function App() {
                 )}
               </div>
             ) : (
-              <table className="track-table">
+              <>
+                {activeView.type === "album" && visibleTracks.length > 0 && (
+                  <div className="album-hero">
+                    <AlbumArt
+                      trackPath={
+                        visibleTracks.find((t) => t.hasArtwork)?.path ??
+                        visibleTracks[0].path
+                      }
+                      hasArtwork={visibleTracks.some((t) => t.hasArtwork)}
+                      alt={activeView.album}
+                      iconSize={36}
+                      className="album-hero-art"
+                    />
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: 18, fontWeight: 700 }}>{activeView.album}</div>
+                      <div style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 2 }}>
+                        {activeView.artist} • {visibleTracks.length} track
+                        {visibleTracks.length === 1 ? "" : "s"} •{" "}
+                        {formatTotalDuration(totalSecs)}
+                      </div>
+                      <div style={{ marginTop: 10 }}>
+                        <button
+                          type="button"
+                          className="aero-btn"
+                          onClick={() => void playTrackById(visibleTracks[0].id)}
+                        >
+                          <Play size={14} fill="#ffffff" />
+                          <span>Play Album</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <table className="track-table">
                 <thead>
                   <tr>
                     <th style={{ width: 42 }}>#</th>
@@ -808,7 +900,7 @@ export function App() {
                     <th>Album</th>
                     <th style={{ width: 76 }}>Format</th>
                     <th style={{ width: 68 }}>Time</th>
-                    <th style={{ width: 84, textAlign: "right" }}>Actions</th>
+                    <th style={{ width: 104, textAlign: "right" }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -853,6 +945,14 @@ export function App() {
                           className="track-actions-cell"
                           onClick={(e) => e.stopPropagation()}
                         >
+                          <button
+                            type="button"
+                            className="mini-icon-btn"
+                            title="Add to Up Next Queue"
+                            onClick={() => enqueueTrack(track)}
+                          >
+                            <ListEnd size={14} />
+                          </button>
                           {activePlaylist ? (
                             <button
                               type="button"
@@ -919,9 +1019,30 @@ export function App() {
                   })}
                 </tbody>
               </table>
+              </>
             )}
           </div>
         </main>
+
+        {queueOpen && (
+          <QueueDrawer
+            currentTrack={currentTrack}
+            isPlaying={playback.isPlaying}
+            manualQueue={manualQueueTracks}
+            upNextTracks={upNextTracks}
+            onPlayTrack={(trackId, fromManualIdx) => {
+              if (fromManualIdx !== undefined) {
+                setManualQueueIds((prev) => prev.filter((_, i) => i !== fromManualIdx));
+              }
+              void playTrackById(trackId);
+            }}
+            onRemoveManual={(idx) =>
+              setManualQueueIds((prev) => prev.filter((_, i) => i !== idx))
+            }
+            onClearManual={() => setManualQueueIds([])}
+            onClose={() => setQueueOpen(false)}
+          />
+        )}
       </div>
 
       <TransportDock
@@ -931,6 +1052,9 @@ export function App() {
         eqLevels={eqLevels}
         shuffle={shuffle}
         repeatMode={repeatMode}
+        queueOpen={queueOpen}
+        manualQueueCount={manualQueueIds.length}
+        onToggleQueue={() => setQueueOpen((o) => !o)}
         onOpenVisualizer={() => setActiveView({ type: "visualizer" })}
         onTogglePlay={handleTogglePlay}
         onPrev={handlePrev}
