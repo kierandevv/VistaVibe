@@ -102,10 +102,25 @@ export function App() {
   const [sleepRemainingSecs, setSleepRemainingSecs] = useState<number | null>(null);
   const [dragFromIdx, setDragFromIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const [draggedTrack, setDraggedTrack] = useState<{
+    track: Track;
+    width: number;
+    left: number;
+    offsetY: number;
+    rowHeight: number;
+  } | null>(null);
 
-  const dragStateRef = useRef<{ from: number | null; over: number | null }>({
+  const dragGhostRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef<{
+    from: number | null;
+    over: number | null;
+    midpoints: number[];
+    offsetY: number;
+  }>({
     from: null,
     over: null,
+    midpoints: [],
+    offsetY: 24,
   });
 
   const radioAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -727,31 +742,44 @@ export function App() {
     if (dragFromIdx === null || !activePlaylistId) return;
 
     const onPointerMove = (e: PointerEvent) => {
-      const el = document
-        .elementFromPoint(e.clientX, e.clientY)
-        ?.closest("[data-playlist-idx]") as HTMLElement | null;
-      if (!el) return;
-      const idx = Number(el.dataset.playlistIdx);
-      if (Number.isInteger(idx) && idx !== dragStateRef.current.over) {
-        dragStateRef.current.over = idx;
-        setDragOverIdx(idx);
+      if (dragGhostRef.current) {
+        const y = e.clientY - dragStateRef.current.offsetY;
+        dragGhostRef.current.style.transform = `translate3d(0, ${y}px, 0) scale(1.02)`;
+      }
+
+      const mids = dragStateRef.current.midpoints;
+      if (mids.length === 0) return;
+      let targetIdx = mids.length - 1;
+      for (let i = 0; i < mids.length; i++) {
+        if (e.clientY < mids[i]) {
+          targetIdx = i;
+          break;
+        }
+      }
+      if (targetIdx !== dragStateRef.current.over) {
+        dragStateRef.current.over = targetIdx;
+        setDragOverIdx(targetIdx);
       }
     };
 
     const onPointerUp = () => {
       const { from, over } = dragStateRef.current;
-      dragStateRef.current = { from: null, over: null };
+      dragStateRef.current = { from: null, over: null, midpoints: [], offsetY: 24 };
       setDragFromIdx(null);
       setDragOverIdx(null);
+      setDraggedTrack(null);
+      document.body.style.cursor = "";
       if (from !== null && over !== null && from !== over) {
         void handleReorderPlaylist(activePlaylistId, from, over);
       }
     };
 
+    document.body.style.cursor = "grabbing";
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerUp);
     return () => {
+      document.body.style.cursor = "";
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerUp);
@@ -1243,26 +1271,37 @@ export function App() {
                   {visibleTracks.map((track, idx) => {
                     const isCurrent = playback.currentTrackId === track.id;
                     const isDragging = canDragReorder && dragFromIdx === idx;
-                    const isDropAbove =
+                    let shiftY = 0;
+                    if (
                       canDragReorder &&
                       dragFromIdx !== null &&
-                      dragOverIdx === idx &&
-                      dragOverIdx < dragFromIdx;
-                    const isDropBelow =
-                      canDragReorder &&
-                      dragFromIdx !== null &&
-                      dragOverIdx === idx &&
-                      dragOverIdx > dragFromIdx;
+                      dragOverIdx !== null &&
+                      draggedTrack
+                    ) {
+                      const step = draggedTrack.rowHeight + 4;
+                      if (dragFromIdx < dragOverIdx && idx > dragFromIdx && idx <= dragOverIdx) {
+                        shiftY = -step;
+                      } else if (
+                        dragFromIdx > dragOverIdx &&
+                        idx >= dragOverIdx &&
+                        idx < dragFromIdx
+                      ) {
+                        shiftY = step;
+                      }
+                    }
 
                     return (
                       <tr
                         key={track.id}
                         data-playlist-idx={canDragReorder ? idx : undefined}
                         className={`track-row ${isCurrent ? "playing" : ""} ${
-                          isDragging ? "dragging" : ""
-                        } ${isDropAbove ? "drop-above" : ""} ${
-                          isDropBelow ? "drop-below" : ""
-                        }`}
+                          isDragging ? "dragging-slot" : ""
+                        } ${dragFromIdx !== null ? "reordering-active" : ""}`}
+                        style={
+                          shiftY !== 0
+                            ? { transform: `translate3d(0, ${shiftY}px, 0)` }
+                            : undefined
+                        }
                         onDoubleClick={() => void playTrackById(track.id)}
                         onClick={() => {
                           if (dragFromIdx === null) void playTrackById(track.id);
@@ -1278,9 +1317,39 @@ export function App() {
                                 onPointerDown={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
-                                  dragStateRef.current = { from: idx, over: idx };
+                                  const rowEl = e.currentTarget.closest("tr");
+                                  if (!rowEl) return;
+                                  const rect = rowEl.getBoundingClientRect();
+                                  const allRows = Array.from(
+                                    document.querySelectorAll<HTMLElement>(
+                                      "tr[data-playlist-idx]"
+                                    )
+                                  );
+                                  const midpoints = allRows.map((r) => {
+                                    const b = r.getBoundingClientRect();
+                                    return b.top + b.height / 2;
+                                  });
+                                  const offsetY = e.clientY - rect.top;
+                                  dragStateRef.current = {
+                                    from: idx,
+                                    over: idx,
+                                    midpoints,
+                                    offsetY,
+                                  };
+                                  setDraggedTrack({
+                                    track,
+                                    width: rect.width,
+                                    left: rect.left,
+                                    offsetY,
+                                    rowHeight: rect.height,
+                                  });
                                   setDragFromIdx(idx);
                                   setDragOverIdx(idx);
+                                  window.requestAnimationFrame(() => {
+                                    if (dragGhostRef.current) {
+                                      dragGhostRef.current.style.transform = `translate3d(0, ${rect.top}px, 0) scale(1.02)`;
+                                    }
+                                  });
                                 }}
                               >
                                 <GripVertical size={14} />
@@ -1441,6 +1510,30 @@ export function App() {
         onCycleRepeat={cycleRepeat}
       />
         </>
+      )}
+
+      {draggedTrack && (
+        <div
+          ref={dragGhostRef}
+          className="drag-ghost-row"
+          style={{
+            left: draggedTrack.left,
+            width: draggedTrack.width,
+            height: draggedTrack.rowHeight,
+          }}
+        >
+          <GripVertical size={14} style={{ opacity: 0.85, flexShrink: 0 }} />
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="track-primary-title">{draggedTrack.track.title}</div>
+            <div className="track-secondary-artist">{draggedTrack.track.artist}</div>
+          </div>
+          <div className="track-sub-cell" style={{ opacity: 0.8, fontSize: 12.5 }}>
+            {draggedTrack.track.album}
+          </div>
+          <div style={{ fontSize: 12.5, fontVariantNumeric: "tabular-nums", opacity: 0.85 }}>
+            {formatDuration(draggedTrack.track.durationSecs)}
+          </div>
+        </div>
       )}
 
       {toast && <div className="aero-toast">{toast}</div>}
