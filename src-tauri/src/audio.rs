@@ -399,6 +399,8 @@ fn run_audio_thread(
     let mut active_track = false;
 
     loop {
+        let mut pending_seek: Option<f64> = None;
+
         while let Ok(cmd) = rx.try_recv() {
             match cmd {
                 AudioCommand::Play {
@@ -406,6 +408,7 @@ fn run_audio_thread(
                     path,
                     duration_secs,
                 } => {
+                    pending_seek = None;
                     if let Some(old_sink) = sink.take() {
                         old_sink.stop();
                     }
@@ -487,6 +490,7 @@ fn run_audio_thread(
                     }
                 }
                 AudioCommand::Stop => {
+                    pending_seek = None;
                     if let Some(old_sink) = sink.take() {
                         old_sink.stop();
                     }
@@ -502,14 +506,8 @@ fn run_audio_thread(
                     }
                 }
                 AudioCommand::Seek(target_secs) => {
-                    if let Some(ref s_ref) = sink {
-                        let clamped = target_secs.max(0.0);
-                        let _ = s_ref.try_seek(Duration::from_secs_f64(clamped));
-                        if let Ok(mut s) = state.lock() {
-                            s.position_secs = clamped;
-                            s.ended = false;
-                        }
-                    }
+                    // Coalesce rapid seeks — only apply the latest target after draining the queue
+                    pending_seek = Some(target_secs);
                 }
                 AudioCommand::SetVolume(vol) => {
                     current_volume = vol.clamp(0.0, 1.0);
@@ -518,6 +516,32 @@ fn run_audio_thread(
                     }
                     if let Ok(mut s) = state.lock() {
                         s.volume = current_volume;
+                    }
+                }
+            }
+        }
+
+        if let Some(target_secs) = pending_seek {
+            if let Some(ref s_ref) = sink {
+                let max_seek = state
+                    .lock()
+                    .ok()
+                    .map(|s| {
+                        if s.duration_secs > 1.0 {
+                            s.duration_secs - 0.5
+                        } else {
+                            s.duration_secs.max(0.0)
+                        }
+                    })
+                    .unwrap_or(target_secs);
+                let clamped = target_secs.clamp(0.0, max_seek.max(0.0));
+                if let Ok(mut buf) = sample_ring.lock() {
+                    buf.clear();
+                }
+                if s_ref.try_seek(Duration::from_secs_f64(clamped)).is_ok() {
+                    if let Ok(mut s) = state.lock() {
+                        s.position_secs = clamped;
+                        s.ended = false;
                     }
                 }
             }

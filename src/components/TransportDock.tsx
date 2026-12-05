@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Disc3,
   ListMusic,
@@ -65,10 +66,18 @@ export function TransportDock({
   onToggleShuffle,
   onCycleRepeat,
 }: TransportDockProps) {
+  const [scrubValue, setScrubValue] = useState<number | null>(null);
+
   const duration = playback.durationSecs || currentTrack?.durationSecs || 0;
-  const position = Math.min(playback.positionSecs, duration || playback.positionSecs);
+  const livePosition = Math.min(playback.positionSecs, duration || playback.positionSecs);
+  const position = scrubValue !== null ? scrubValue : livePosition;
   const progressPct = duration > 0 ? Math.min(100, (position / duration) * 100) : 0;
   const isAnythingPlaying = playback.isPlaying || isRadioPlaying;
+
+  const commitSeek = (val: number) => {
+    setScrubValue(null);
+    onSeek(val);
+  };
 
   return (
     <footer className="aero-dock">
@@ -171,7 +180,19 @@ export function TransportDock({
             step={0.5}
             value={position}
             disabled={!currentTrack}
-            onChange={(e) => onSeek(Number(e.target.value))}
+            onPointerDown={() => setScrubValue(livePosition)}
+            onChange={(e) => setScrubValue(Number(e.target.value))}
+            onPointerUp={(e) => commitSeek(Number(e.currentTarget.value))}
+            onKeyUp={(e) => {
+              if (
+                e.key === "ArrowLeft" ||
+                e.key === "ArrowRight" ||
+                e.key === "Home" ||
+                e.key === "End"
+              ) {
+                commitSeek(Number(e.currentTarget.value));
+              }
+            }}
             style={{
               background: `linear-gradient(90deg, var(--accent) 0%, var(--accent-deep) ${progressPct}%, rgba(4, 24, 46, 0.52) ${progressPct}%)`,
             }}
