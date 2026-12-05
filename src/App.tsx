@@ -8,6 +8,7 @@ import {
   FileAudio,
   FolderOpen,
   FolderPlus,
+  GripVertical,
   Heart,
   ListEnd,
   ListPlus,
@@ -99,6 +100,13 @@ export function App() {
   const [activeStation, setActiveStation] = useState<RadioStation | null>(null);
   const [isRadioPlaying, setIsRadioPlaying] = useState(false);
   const [sleepRemainingSecs, setSleepRemainingSecs] = useState<number | null>(null);
+  const [dragFromIdx, setDragFromIdx] = useState<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+
+  const dragStateRef = useRef<{ from: number | null; over: number | null }>({
+    from: null,
+    over: null,
+  });
 
   const radioAudioRef = useRef<HTMLAudioElement | null>(null);
   const spectrumRef = useRef<SpectrumData>({
@@ -372,7 +380,7 @@ export function App() {
       );
     }
 
-    if (activeView.type === "recent") {
+    if (activeView.type === "recent" || activeView.type === "playlist") {
       return list;
     }
 
@@ -685,6 +693,71 @@ export function App() {
     }
   };
 
+  const handleReorderPlaylist = useCallback(
+    async (playlistId: string, fromIdx: number, toIdx: number) => {
+      if (fromIdx === toIdx) return;
+      // Optimistic UI update so reordering feels instantaneous
+      setLibrary((prev) => ({
+        ...prev,
+        playlists: prev.playlists.map((pl) => {
+          if (pl.id !== playlistId) return pl;
+          const nextIds = [...pl.trackIds];
+          const [moved] = nextIds.splice(fromIdx, 1);
+          if (!moved) return pl;
+          nextIds.splice(toIdx, 0, moved);
+          return { ...pl, trackIds: nextIds };
+        }),
+      }));
+      try {
+        const updated = await api.reorderPlaylistTracks(playlistId, fromIdx, toIdx);
+        setLibrary(updated);
+      } catch (err) {
+        showToast(`Reorder failed: ${String(err)}`);
+      }
+    },
+    [showToast]
+  );
+
+  // Pointer-based drag-and-drop for playlist reordering (works cleanly alongside OS file drop)
+  const activePlaylistId =
+    activeView.type === "playlist" ? activeView.playlistId : null;
+  const canDragReorder = Boolean(activePlaylistId && !search.trim());
+
+  useEffect(() => {
+    if (dragFromIdx === null || !activePlaylistId) return;
+
+    const onPointerMove = (e: PointerEvent) => {
+      const el = document
+        .elementFromPoint(e.clientX, e.clientY)
+        ?.closest("[data-playlist-idx]") as HTMLElement | null;
+      if (!el) return;
+      const idx = Number(el.dataset.playlistIdx);
+      if (Number.isInteger(idx) && idx !== dragStateRef.current.over) {
+        dragStateRef.current.over = idx;
+        setDragOverIdx(idx);
+      }
+    };
+
+    const onPointerUp = () => {
+      const { from, over } = dragStateRef.current;
+      dragStateRef.current = { from: null, over: null };
+      setDragFromIdx(null);
+      setDragOverIdx(null);
+      if (from !== null && over !== null && from !== over) {
+        void handleReorderPlaylist(activePlaylistId, from, over);
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+    };
+  }, [dragFromIdx, activePlaylistId, handleReorderPlaylist]);
+
   const handleVolumeChange = (vol: number) => {
     if (vol > 0) prevVolumeRef.current = vol;
     setPlayback((p) => ({ ...p, volume: vol }));
@@ -908,8 +981,7 @@ export function App() {
 
               {(activeView.type === "all" ||
                 activeView.type === "album" ||
-                activeView.type === "artist" ||
-                activeView.type === "playlist") && (
+                activeView.type === "artist") && (
                 <select
                   className="aero-select"
                   value={sortBy}
@@ -1160,7 +1232,7 @@ export function App() {
                 <table className="track-table">
                 <thead>
                   <tr>
-                    <th style={{ width: 40 }}>#</th>
+                    <th style={{ width: canDragReorder ? 60 : 40 }}>#</th>
                     <th>Track</th>
                     <th>Album</th>
                     <th style={{ width: 64 }}>Time</th>
@@ -1170,25 +1242,62 @@ export function App() {
                 <tbody>
                   {visibleTracks.map((track, idx) => {
                     const isCurrent = playback.currentTrackId === track.id;
+                    const isDragging = canDragReorder && dragFromIdx === idx;
+                    const isDropAbove =
+                      canDragReorder &&
+                      dragFromIdx !== null &&
+                      dragOverIdx === idx &&
+                      dragOverIdx < dragFromIdx;
+                    const isDropBelow =
+                      canDragReorder &&
+                      dragFromIdx !== null &&
+                      dragOverIdx === idx &&
+                      dragOverIdx > dragFromIdx;
+
                     return (
                       <tr
                         key={track.id}
-                        className={`track-row ${isCurrent ? "playing" : ""}`}
+                        data-playlist-idx={canDragReorder ? idx : undefined}
+                        className={`track-row ${isCurrent ? "playing" : ""} ${
+                          isDragging ? "dragging" : ""
+                        } ${isDropAbove ? "drop-above" : ""} ${
+                          isDropBelow ? "drop-below" : ""
+                        }`}
                         onDoubleClick={() => void playTrackById(track.id)}
-                        onClick={() => void playTrackById(track.id)}
+                        onClick={() => {
+                          if (dragFromIdx === null) void playTrackById(track.id);
+                        }}
                       >
                         <td>
-                          {isCurrent && playback.isPlaying ? (
-                            <span className="playing-bars" aria-label="Playing">
-                              <span />
-                              <span />
-                              <span />
-                            </span>
-                          ) : isCurrent ? (
-                            <Play size={13} fill="#ffffff" />
-                          ) : (
-                            idx + 1
-                          )}
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            {canDragReorder && (
+                              <span
+                                className="drag-handle"
+                                title="Drag to reorder"
+                                onClick={(e) => e.stopPropagation()}
+                                onPointerDown={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  dragStateRef.current = { from: idx, over: idx };
+                                  setDragFromIdx(idx);
+                                  setDragOverIdx(idx);
+                                }}
+                              >
+                                <GripVertical size={14} />
+                              </span>
+                            )}
+                            {isCurrent && playback.isPlaying ? (
+                              <span className="playing-bars" aria-label="Playing">
+                                <span />
+                                <span />
+                                <span />
+                              </span>
+                            ) : isCurrent ? (
+                              <Play size={13} fill="#ffffff" />
+                            ) : (
+                              idx + 1
+                            )}
+                          </div>
                         </td>
                         <td className="track-title-cell">
                           <div className="track-primary-title" title={track.title}>

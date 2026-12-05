@@ -139,6 +139,21 @@ fn remove_track_from_playlist(
 }
 
 #[tauri::command]
+fn reorder_playlist_tracks(
+    playlist_id: String,
+    from_index: usize,
+    to_index: usize,
+    state: State<'_, AppState>,
+) -> Result<LibraryData, String> {
+    let mut lib = state
+        .library
+        .lock()
+        .map_err(|_| "Library lock poisoned".to_string())?;
+    lib.reorder_playlist_tracks(&playlist_id, from_index, to_index)?;
+    Ok(lib.data.clone())
+}
+
+#[tauri::command]
 fn export_playlist_m3u(
     playlist_id: String,
     target_path: String,
@@ -318,6 +333,7 @@ pub fn run() {
             delete_playlist,
             add_track_to_playlist,
             remove_track_from_playlist,
+            reorder_playlist_tracks,
             export_playlist_m3u,
             import_playlist_m3u,
             play_track,

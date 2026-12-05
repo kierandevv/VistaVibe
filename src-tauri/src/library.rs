@@ -410,6 +410,31 @@ impl LibraryStore {
         self.save()
     }
 
+    pub fn reorder_playlist_tracks(
+        &mut self,
+        playlist_id: &str,
+        from_index: usize,
+        to_index: usize,
+    ) -> Result<(), String> {
+        let playlist = self
+            .data
+            .playlists
+            .iter_mut()
+            .find(|p| p.id == playlist_id)
+            .ok_or_else(|| "Playlist not found".to_string())?;
+
+        let len = playlist.track_ids.len();
+        if from_index >= len || to_index >= len {
+            return Err("Reorder index out of bounds".to_string());
+        }
+        if from_index == to_index {
+            return Ok(());
+        }
+        let item = playlist.track_ids.remove(from_index);
+        playlist.track_ids.insert(to_index, item);
+        self.save()
+    }
+
     pub fn export_playlist_m3u(&self, playlist_id: &str, target_path: &str) -> Result<(), String> {
         let playlist = self
             .data
@@ -572,5 +597,24 @@ mod tests {
         assert_eq!(parsed.lines[0].text, "Hello Aero world");
         assert!((parsed.lines[0].time_secs.unwrap() - 12.5).abs() < 0.01);
         assert!((parsed.lines[1].time_secs.unwrap() - 25.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn playlist_reorder_works() {
+        let tmp = std::env::temp_dir().join(format!("vistavibe_reorder_{}.json", Uuid::new_v4()));
+        let mut store = LibraryStore::load(tmp.clone());
+
+        let pl = store.create_playlist("Order Test".to_string()).unwrap();
+        store.add_track_to_playlist(&pl.id, "a").unwrap();
+        store.add_track_to_playlist(&pl.id, "b").unwrap();
+        store.add_track_to_playlist(&pl.id, "c").unwrap();
+
+        store.reorder_playlist_tracks(&pl.id, 0, 2).unwrap();
+        assert_eq!(store.data.playlists[0].track_ids, vec!["b", "c", "a"]);
+
+        store.reorder_playlist_tracks(&pl.id, 2, 1).unwrap();
+        assert_eq!(store.data.playlists[0].track_ids, vec!["b", "a", "c"]);
+
+        let _ = fs::remove_file(tmp);
     }
 }

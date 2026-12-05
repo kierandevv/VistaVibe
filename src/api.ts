@@ -96,6 +96,18 @@ export const api = {
     return invoke<LibraryData>("remove_track_from_playlist", { playlistId, trackId });
   },
 
+  async reorderPlaylistTracks(
+    playlistId: string,
+    fromIndex: number,
+    toIndex: number
+  ): Promise<LibraryData> {
+    return invoke<LibraryData>("reorder_playlist_tracks", {
+      playlistId,
+      fromIndex,
+      toIndex,
+    });
+  },
+
   async exportPlaylistM3u(playlistId: string, defaultName: string): Promise<boolean> {
     if (!isTauriRuntime()) return false;
     const targetPath = await save({
