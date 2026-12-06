@@ -1920,7 +1920,8 @@ input {
   align-items: center;
   gap: 7px;
   flex-shrink: 0;
-  width: 132px;
+  width: 126px;
+  margin-left: 18px;
 }
 
 .mini-player-controls {
@@ -1928,13 +1929,21 @@ input {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  width: 126px;
 }
 
 .mini-player-volume {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  width: 100%;
+  width: 126px;
+}
+
+.mini-player-volume .mini-icon-btn {
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 /* Synced Aero Lyrics */
