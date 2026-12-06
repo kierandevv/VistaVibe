@@ -867,39 +867,40 @@ export function App() {
 
       {miniMode ? (
         <div className="mini-player-body">
-          <div className="mini-player-top">
-            <div className="jewel-art" style={{ width: 52, height: 52 }}>
-              {isRadioPlaying && activeStation ? (
-                <Radio size={24} color="#ffffff" strokeWidth={1.8} />
-              ) : artworkUrl ? (
-                <img src={artworkUrl} alt={currentTrack?.album ?? "Album cover"} />
-              ) : (
-                <Disc3 size={24} color="#ffffff" strokeWidth={1.7} />
-              )}
-            </div>
-            <div className="now-meta" style={{ flex: 1 }}>
-              <div
-                className="now-title"
-                title={
-                  isRadioPlaying && activeStation
-                    ? activeStation.name
-                    : currentTrack?.title ?? "VistaVibe Ready"
-                }
-              >
-                {isRadioPlaying && activeStation
+          <div className="jewel-art" style={{ width: 58, height: 58 }}>
+            {isRadioPlaying && activeStation ? (
+              <Radio size={26} color="#ffffff" strokeWidth={1.8} />
+            ) : artworkUrl ? (
+              <img src={artworkUrl} alt={currentTrack?.album ?? "Album cover"} />
+            ) : (
+              <Disc3 size={26} color="#ffffff" strokeWidth={1.7} />
+            )}
+          </div>
+          <div className="now-meta" style={{ flex: 1 }}>
+            <div
+              className="now-title"
+              title={
+                isRadioPlaying && activeStation
                   ? activeStation.name
-                  : currentTrack
-                  ? currentTrack.title
-                  : "VistaVibe Ready"}
-              </div>
-              <div className="now-artist">
-                {isRadioPlaying && activeStation
-                  ? "Live Internet Radio"
-                  : currentTrack
-                  ? currentTrack.artist
-                  : "Play a track"}
-              </div>
+                  : currentTrack?.title ?? "VistaVibe Ready"
+              }
+            >
+              {isRadioPlaying && activeStation
+                ? activeStation.name
+                : currentTrack
+                ? currentTrack.title
+                : "VistaVibe Ready"}
             </div>
+            <div className="now-artist">
+              {isRadioPlaying && activeStation
+                ? "Live Internet Radio"
+                : currentTrack
+                ? currentTrack.artist
+                : "Play a track"}
+            </div>
+          </div>
+
+          <div className="mini-player-right">
             <div className="mini-player-controls">
               <button
                 type="button"
@@ -931,32 +932,33 @@ export function App() {
                 <SkipForward size={14} />
               </button>
             </div>
-          </div>
 
-          <div className="mini-player-volume">
-            <button
-              type="button"
-              className="mini-icon-btn"
-              title={playback.volume === 0 ? "Unmute" : "Mute"}
-              onClick={handleToggleMute}
-            >
-              {playback.volume === 0 ? <VolumeX size={15} /> : <Volume2 size={15} />}
-            </button>
-            <input
-              type="range"
-              className="aero-range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={playback.volume}
-              aria-label="Volume"
-              onChange={(e) => handleVolumeChange(Number(e.target.value))}
-              style={{
-                background: `linear-gradient(90deg, var(--accent) 0%, var(--accent-deep) ${
-                  playback.volume * 100
-                }%, rgba(4, 24, 46, 0.52) ${playback.volume * 100}%)`,
-              }}
-            />
+            <div className="mini-player-volume">
+              <button
+                type="button"
+                className="mini-icon-btn"
+                style={{ padding: "2px 4px" }}
+                title={playback.volume === 0 ? "Unmute" : "Mute"}
+                onClick={handleToggleMute}
+              >
+                {playback.volume === 0 ? <VolumeX size={13} /> : <Volume2 size={13} />}
+              </button>
+              <input
+                type="range"
+                className="aero-range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={playback.volume}
+                aria-label="Volume"
+                onChange={(e) => handleVolumeChange(Number(e.target.value))}
+                style={{
+                  background: `linear-gradient(90deg, var(--accent) 0%, var(--accent-deep) ${
+                    playback.volume * 100
+                  }%, rgba(4, 24, 46, 0.52) ${playback.volume * 100}%)`,
+                }}
+              />
+            </div>
           </div>
         </div>
       ) : (
