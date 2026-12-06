@@ -648,19 +648,61 @@ export function AeroVisualizer({
       };
 
       if (fadeRef.current < 1 && prevModeRef.current) {
-        // Smooth ~2.2s cubic ease-in-out cross-fade between modes
-        fadeRef.current = Math.min(1, fadeRef.current + 0.0075);
+        // Smooth ~2.2s cubic ease-in-out cross-fade with gentle zoom bloom + Aero light-curtain sweep
+        fadeRef.current = Math.min(1, fadeRef.current + 0.008);
         const t = fadeRef.current;
         const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
+        // Outgoing visualizer gently expands & dissolves
         ctx.save();
         ctx.globalAlpha = 1 - eased;
+        const outScale = 1 + eased * 0.04;
+        ctx.translate(w * 0.5, h * 0.5);
+        ctx.scale(outScale, outScale);
+        ctx.translate(-w * 0.5, -h * 0.5);
         drawMode(prevModeRef.current);
         ctx.restore();
 
+        // Incoming visualizer softly blooms into place
         ctx.save();
         ctx.globalAlpha = eased;
+        const inScale = 0.96 + eased * 0.04;
+        ctx.translate(w * 0.5, h * 0.5);
+        ctx.scale(inScale, inScale);
+        ctx.translate(-w * 0.5, -h * 0.5);
         drawMode(modeRef.current);
+        ctx.restore();
+
+        // Sweeping iridescent Frutiger Aero liquid light curtain
+        const sweepBell = Math.sin(t * Math.PI);
+        const sweepX = -w * 0.25 + t * (w * 1.5);
+        ctx.save();
+        const curtainGrad = ctx.createLinearGradient(sweepX - 110, 0, sweepX + 110, 0);
+        curtainGrad.addColorStop(0, "rgba(255, 255, 255, 0)");
+        curtainGrad.addColorStop(0.35, `rgba(120, 240, 255, ${0.22 * sweepBell})`);
+        curtainGrad.addColorStop(0.5, `rgba(255, 255, 255, ${0.42 * sweepBell})`);
+        curtainGrad.addColorStop(0.65, `rgba(110, 255, 210, ${0.22 * sweepBell})`);
+        curtainGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.fillStyle = curtainGrad;
+        ctx.fillRect(sweepX - 110, 0, 220, h);
+
+        // Shimmering 4-point glints riding the wave crest
+        for (let g = 0; g < 5; g++) {
+          const gy = h * (0.18 + g * 0.16) + Math.sin(t * 8 + g * 1.7) * 18;
+          const gx = sweepX + Math.cos(t * 6 + g * 2.1) * 28;
+          const sz = (5 + (g % 3) * 3) * sweepBell;
+          ctx.save();
+          ctx.translate(gx, gy);
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.88 * sweepBell})`;
+          ctx.beginPath();
+          ctx.moveTo(0, -sz);
+          ctx.quadraticCurveTo(sz * 0.18, -sz * 0.18, sz, 0);
+          ctx.quadraticCurveTo(sz * 0.18, sz * 0.18, 0, sz);
+          ctx.quadraticCurveTo(-sz * 0.18, sz * 0.18, -sz, 0);
+          ctx.quadraticCurveTo(-sz * 0.18, -sz * 0.18, 0, -sz);
+          ctx.fill();
+          ctx.restore();
+        }
         ctx.restore();
 
         if (fadeRef.current >= 1) {
@@ -691,7 +733,9 @@ export function AeroVisualizer({
         <div className="viz-mode-pills">
           <button
             type="button"
-            className={`aero-btn ${mode === "aurora" ? "" : "subtle"}`}
+            className={`aero-btn viz-mode-pill ${mode === "aurora" ? "viz-active" : "subtle"} ${
+              mode === "aurora" && autoPhase ? "viz-phasing" : ""
+            }`}
             onClick={() => {
               setAutoPhase(false);
               transitionToMode("aurora");
@@ -702,7 +746,9 @@ export function AeroVisualizer({
           </button>
           <button
             type="button"
-            className={`aero-btn ${mode === "spectrum" ? "" : "subtle"}`}
+            className={`aero-btn viz-mode-pill ${mode === "spectrum" ? "viz-active" : "subtle"} ${
+              mode === "spectrum" && autoPhase ? "viz-phasing" : ""
+            }`}
             onClick={() => {
               setAutoPhase(false);
               transitionToMode("spectrum");
@@ -713,7 +759,9 @@ export function AeroVisualizer({
           </button>
           <button
             type="button"
-            className={`aero-btn ${mode === "bubbles" ? "" : "subtle"}`}
+            className={`aero-btn viz-mode-pill ${mode === "bubbles" ? "viz-active" : "subtle"} ${
+              mode === "bubbles" && autoPhase ? "viz-phasing" : ""
+            }`}
             onClick={() => {
               setAutoPhase(false);
               transitionToMode("bubbles");

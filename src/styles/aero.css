@@ -1510,6 +1510,73 @@ input {
   gap: 5px;
 }
 
+.viz-mode-pill {
+  transition: transform 0.28s var(--ease-spring), box-shadow 0.28s ease, filter 0.22s ease;
+}
+
+.viz-mode-pill.viz-active {
+  animation: vizPillPop 0.45s var(--ease-spring);
+}
+
+.viz-mode-pill.viz-active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.58) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  animation: vizSheenSweep 0.85s ease-out forwards;
+  pointer-events: none;
+}
+
+.viz-mode-pill.viz-phasing::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2.5px;
+  width: 100%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.92), var(--accent));
+  box-shadow: 0 0 8px #ffffff;
+  transform-origin: left center;
+  animation: vizPhaseProgress 16s linear forwards;
+  pointer-events: none;
+}
+
+@keyframes vizPillPop {
+  0% {
+    transform: scale(0.95);
+  }
+  50% {
+    transform: scale(1.045);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes vizSheenSweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+@keyframes vizPhaseProgress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
 .viz-mode-pills {
   display: flex;
   align-items: center;
