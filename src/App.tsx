@@ -15,11 +15,14 @@ import {
   Music2,
   Pause,
   Play,
+  Radio,
   Search,
   SkipBack,
   SkipForward,
   Trash2,
   Users,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { api, isTauriRuntime } from "./api";
 import { AeroBackdrop } from "./components/AeroBackdrop";
@@ -864,51 +867,96 @@ export function App() {
 
       {miniMode ? (
         <div className="mini-player-body">
-          <div className="jewel-art" style={{ width: 54, height: 54 }}>
-            {artworkUrl ? (
-              <img src={artworkUrl} alt={currentTrack?.album ?? "Album cover"} />
-            ) : (
-              <Disc3 size={26} color="#ffffff" strokeWidth={1.7} />
-            )}
-          </div>
-          <div className="now-meta" style={{ flex: 1 }}>
-            <div className="now-title" title={currentTrack?.title ?? "VistaVibe Ready"}>
-              {currentTrack ? currentTrack.title : "VistaVibe Ready"}
-            </div>
-            <div className="now-artist">
-              {currentTrack ? currentTrack.artist : "Play a track"}
-            </div>
-          </div>
-          <div className="mini-player-controls">
-            <button
-              type="button"
-              className="pill-ctrl"
-              title="Previous"
-              onClick={handlePrev}
-            >
-              <SkipBack size={14} />
-            </button>
-            <button
-              type="button"
-              className="play-orb"
-              style={{ width: 42, height: 42 }}
-              title={playback.isPlaying ? "Pause" : "Play"}
-              onClick={handleTogglePlay}
-            >
-              {playback.isPlaying ? (
-                <Pause size={18} fill="#ffffff" />
+          <div className="mini-player-top">
+            <div className="jewel-art" style={{ width: 52, height: 52 }}>
+              {isRadioPlaying && activeStation ? (
+                <Radio size={24} color="#ffffff" strokeWidth={1.8} />
+              ) : artworkUrl ? (
+                <img src={artworkUrl} alt={currentTrack?.album ?? "Album cover"} />
               ) : (
-                <Play size={18} fill="#ffffff" style={{ marginLeft: 2 }} />
+                <Disc3 size={24} color="#ffffff" strokeWidth={1.7} />
               )}
-            </button>
+            </div>
+            <div className="now-meta" style={{ flex: 1 }}>
+              <div
+                className="now-title"
+                title={
+                  isRadioPlaying && activeStation
+                    ? activeStation.name
+                    : currentTrack?.title ?? "VistaVibe Ready"
+                }
+              >
+                {isRadioPlaying && activeStation
+                  ? activeStation.name
+                  : currentTrack
+                  ? currentTrack.title
+                  : "VistaVibe Ready"}
+              </div>
+              <div className="now-artist">
+                {isRadioPlaying && activeStation
+                  ? "Live Internet Radio"
+                  : currentTrack
+                  ? currentTrack.artist
+                  : "Play a track"}
+              </div>
+            </div>
+            <div className="mini-player-controls">
+              <button
+                type="button"
+                className="pill-ctrl"
+                title="Previous"
+                onClick={handlePrev}
+              >
+                <SkipBack size={14} />
+              </button>
+              <button
+                type="button"
+                className="play-orb"
+                style={{ width: 42, height: 42 }}
+                title={playback.isPlaying || isRadioPlaying ? "Pause" : "Play"}
+                onClick={handleTogglePlay}
+              >
+                {playback.isPlaying || isRadioPlaying ? (
+                  <Pause size={18} fill="#ffffff" />
+                ) : (
+                  <Play size={18} fill="#ffffff" style={{ marginLeft: 2 }} />
+                )}
+              </button>
+              <button
+                type="button"
+                className="pill-ctrl"
+                title="Next"
+                onClick={handleNext}
+              >
+                <SkipForward size={14} />
+              </button>
+            </div>
+          </div>
+
+          <div className="mini-player-volume">
             <button
               type="button"
-              className="pill-ctrl"
-              title="Next"
-              onClick={handleNext}
+              className="mini-icon-btn"
+              title={playback.volume === 0 ? "Unmute" : "Mute"}
+              onClick={handleToggleMute}
             >
-              <SkipForward size={14} />
+              {playback.volume === 0 ? <VolumeX size={15} /> : <Volume2 size={15} />}
             </button>
+            <input
+              type="range"
+              className="aero-range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={playback.volume}
+              aria-label="Volume"
+              onChange={(e) => handleVolumeChange(Number(e.target.value))}
+              style={{
+                background: `linear-gradient(90deg, var(--accent) 0%, var(--accent-deep) ${
+                  playback.volume * 100
+                }%, rgba(4, 24, 46, 0.52) ${playback.volume * 100}%)`,
+              }}
+            />
           </div>
         </div>
       ) : (

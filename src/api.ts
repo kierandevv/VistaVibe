@@ -196,8 +196,8 @@ export const api = {
     if (!isTauriRuntime()) return;
     const win = getCurrentWindow();
     if (mini) {
-      await win.setMinSize(new LogicalSize(380, 118));
-      await win.setSize(new LogicalSize(430, 128));
+      await win.setMinSize(new LogicalSize(400, 146));
+      await win.setSize(new LogicalSize(460, 152));
       await win.setAlwaysOnTop(true);
     } else {
       await win.setAlwaysOnTop(false);
