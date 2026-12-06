@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, Disc3, Sparkles, Waves } from "lucide-react";
+import { BarChart3, Disc3, RefreshCw, Sparkles, Waves } from "lucide-react";
 import type { AeroTheme, SpectrumData, Track, VisualizerMode } from "../types";
+
+const MODE_ORDER: VisualizerMode[] = ["aurora", "spectrum", "bubbles"];
 
 interface AeroVisualizerProps {
   spectrumRef: React.MutableRefObject<SpectrumData>;
@@ -102,17 +104,36 @@ export function AeroVisualizer({
   artworkUrl,
 }: AeroVisualizerProps) {
   const [mode, setMode] = useState<VisualizerMode>("aurora");
+  const [autoPhase, setAutoPhase] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modeRef = useRef<VisualizerMode>(mode);
+  const prevModeRef = useRef<VisualizerMode | null>(null);
+  const fadeRef = useRef<number>(1);
   const themeRef = useRef<AeroTheme>(theme);
 
-  useEffect(() => {
-    modeRef.current = mode;
-  }, [mode]);
+  const transitionToMode = (next: VisualizerMode) => {
+    if (next === modeRef.current) return;
+    prevModeRef.current = modeRef.current;
+    modeRef.current = next;
+    fadeRef.current = 0;
+    setMode(next);
+  };
 
   useEffect(() => {
     themeRef.current = theme;
   }, [theme]);
+
+  // Automatically phase through Liquid Aurora -> Aqua Spectrum -> Bubble Reef while playing
+  useEffect(() => {
+    if (!autoPhase) return;
+    const id = window.setInterval(() => {
+      if (!spectrumRef.current.isPlaying) return;
+      const idx = MODE_ORDER.indexOf(modeRef.current);
+      const next = MODE_ORDER[(idx + 1) % MODE_ORDER.length];
+      transitionToMode(next);
+    }, 16000);
+    return () => window.clearInterval(id);
+  }, [autoPhase, spectrumRef]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -596,12 +617,37 @@ export function AeroVisualizer({
       ctx.clearRect(0, 0, w, h);
       const palette = THEME_PALETTES[themeRef.current];
 
-      if (modeRef.current === "aurora") {
-        drawLiquidAurora(w, h, palette);
-      } else if (modeRef.current === "spectrum") {
-        drawAquaSpectrum(w, h, palette);
+      const drawMode = (m: VisualizerMode) => {
+        if (m === "aurora") {
+          drawLiquidAurora(w, h, palette);
+        } else if (m === "spectrum") {
+          drawAquaSpectrum(w, h, palette);
+        } else {
+          drawBubbleReef(w, h, palette);
+        }
+      };
+
+      if (fadeRef.current < 1 && prevModeRef.current) {
+        // Smooth ~2.2s cubic ease-in-out cross-fade between modes
+        fadeRef.current = Math.min(1, fadeRef.current + 0.0075);
+        const t = fadeRef.current;
+        const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+        ctx.save();
+        ctx.globalAlpha = 1 - eased;
+        drawMode(prevModeRef.current);
+        ctx.restore();
+
+        ctx.save();
+        ctx.globalAlpha = eased;
+        drawMode(modeRef.current);
+        ctx.restore();
+
+        if (fadeRef.current >= 1) {
+          prevModeRef.current = null;
+        }
       } else {
-        drawBubbleReef(w, h, palette);
+        drawMode(modeRef.current);
       }
 
       rafId = window.requestAnimationFrame(render);
@@ -626,7 +672,10 @@ export function AeroVisualizer({
           <button
             type="button"
             className={`aero-btn ${mode === "aurora" ? "" : "subtle"}`}
-            onClick={() => setMode("aurora")}
+            onClick={() => {
+              setAutoPhase(false);
+              transitionToMode("aurora");
+            }}
           >
             <Waves size={14} />
             <span>Liquid Aurora</span>
@@ -634,7 +683,10 @@ export function AeroVisualizer({
           <button
             type="button"
             className={`aero-btn ${mode === "spectrum" ? "" : "subtle"}`}
-            onClick={() => setMode("spectrum")}
+            onClick={() => {
+              setAutoPhase(false);
+              transitionToMode("spectrum");
+            }}
           >
             <BarChart3 size={14} />
             <span>Aqua Spectrum</span>
@@ -642,10 +694,26 @@ export function AeroVisualizer({
           <button
             type="button"
             className={`aero-btn ${mode === "bubbles" ? "" : "subtle"}`}
-            onClick={() => setMode("bubbles")}
+            onClick={() => {
+              setAutoPhase(false);
+              transitionToMode("bubbles");
+            }}
           >
             <Sparkles size={14} />
             <span>Bubble Reef</span>
+          </button>
+          <button
+            type="button"
+            className={`aero-btn ${autoPhase ? "" : "subtle"}`}
+            title={
+              autoPhase
+                ? "Auto Phase: On (dynamically phases between modes)"
+                : "Auto Phase: Off (click to cycle automatically)"
+            }
+            onClick={() => setAutoPhase((v) => !v)}
+          >
+            <RefreshCw size={13} />
+            <span>Auto Phase</span>
           </button>
         </div>
       </div>
