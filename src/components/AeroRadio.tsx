@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Play, Radio, Search, Square } from "lucide-react";
+import { Pause, Play, Radio, Search } from "lucide-react";
 import type { RadioStation } from "../types";
 
 interface AeroRadioProps {
@@ -197,9 +197,9 @@ export function AeroRadio({
             >
               <div className="radio-card-icon">
                 {isCurrent ? (
-                  <Square size={18} fill="#ffffff" />
+                  <Pause size={17} fill="#ffffff" color="#ffffff" />
                 ) : (
-                  <Play size={18} fill="#ffffff" style={{ marginLeft: 2 }} />
+                  <Play size={17} fill="#ffffff" color="#ffffff" style={{ marginLeft: 2 }} />
                 )}
               </div>
               <div style={{ minWidth: 0, flex: 1 }}>
