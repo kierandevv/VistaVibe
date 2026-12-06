@@ -23,11 +23,11 @@ pub const EQ_FREQS: [f32; 10] = [
 
 #[derive(Clone, Copy)]
 struct BiquadCoeffs {
-    b0: f32,
-    b1: f32,
-    b2: f32,
-    a1: f32,
-    a2: f32,
+    b0: f64,
+    b1: f64,
+    b2: f64,
+    a1: f64,
+    a2: f64,
 }
 
 impl BiquadCoeffs {
@@ -41,13 +41,13 @@ impl BiquadCoeffs {
         }
     }
 
-    /// Standard RBJ Audio EQ Cookbook peaking EQ filter
-    fn peaking(freq_hz: f32, sample_rate: f32, gain_db: f32, q: f32) -> Self {
+    /// Standard RBJ Audio EQ Cookbook peaking EQ filter in f64 for clean low-frequency precision
+    fn peaking(freq_hz: f64, sample_rate: f64, gain_db: f64, q: f64) -> Self {
         if gain_db.abs() < 0.05 || freq_hz >= sample_rate * 0.45 {
             return Self::passthrough();
         }
-        let a = 10.0f32.powf(gain_db / 40.0);
-        let w0 = 2.0 * PI * freq_hz / sample_rate;
+        let a = 10.0f64.powf(gain_db / 40.0);
+        let w0 = 2.0 * std::f64::consts::PI * freq_hz / sample_rate;
         let cos_w0 = w0.cos();
         let alpha = w0.sin() / (2.0 * q);
 
@@ -70,17 +70,53 @@ impl BiquadCoeffs {
 
 #[derive(Clone, Copy, Default)]
 struct BiquadState {
-    z1: f32,
-    z2: f32,
+    z1: f64,
+    z2: f64,
 }
 
 impl BiquadState {
     #[inline]
-    fn process(&mut self, x: f32, c: &BiquadCoeffs) -> f32 {
+    fn process(&mut self, x: f64, c: &BiquadCoeffs) -> f64 {
         let y = c.b0 * x + self.z1;
         self.z1 = c.b1 * x - c.a1 * y + self.z2;
         self.z2 = c.b2 * x - c.a2 * y;
         y
+    }
+}
+
+/// C1-continuous soft limiter with smooth knee at 0.92 (no step discontinuity)
+#[inline]
+fn soft_limit(x: f64) -> f32 {
+    const KNEE: f64 = 0.92;
+    const CEIL_MARGIN: f64 = 0.075; // asymptotically approaches 0.995
+    let ax = x.abs();
+    if ax <= KNEE {
+        return x as f32;
+    }
+    let excess = ax - KNEE;
+    let limited = KNEE + CEIL_MARGIN * (excess / CEIL_MARGIN).tanh();
+    (x.signum() * limited) as f32
+}
+
+/// Compute automatic preamp attenuation so boosted EQ bands don't clip 0 dBFS mastered tracks
+fn compute_auto_preamp(gains_db: &[f32; 10]) -> f64 {
+    let mut max_boost = 0.0f64;
+    for i in 0..10 {
+        let g = gains_db[i].max(0.0) as f64;
+        // Account for gentle overlap from adjacent octave bands
+        let left = if i > 0 { gains_db[i - 1].max(0.0) as f64 } else { 0.0 };
+        let right = if i < 9 { gains_db[i + 1].max(0.0) as f64 } else { 0.0 };
+        let effective = g + 0.25 * (left + right);
+        if effective > max_boost {
+            max_boost = effective;
+        }
+    }
+    if max_boost <= 0.1 {
+        1.0
+    } else {
+        // Reserve clean digital headroom (capped at -14 dB so volume stays comfortable)
+        let atten_db = (max_boost * 0.85).min(14.0);
+        10.0f64.powf(-atten_db / 20.0)
     }
 }
 
@@ -116,6 +152,7 @@ where
     shared_eq: Arc<Mutex<SharedEq>>,
     eq_version: u64,
     eq_enabled: bool,
+    eq_preamp: f64,
     eq_coeffs: [BiquadCoeffs; 10],
     eq_states: Vec<[BiquadState; 10]>,
     sample_counter: u32,
@@ -143,6 +180,7 @@ where
             shared_eq,
             eq_version: u64::MAX,
             eq_enabled: false,
+            eq_preamp: 1.0,
             eq_coeffs: [BiquadCoeffs::passthrough(); 10],
             eq_states: vec![[BiquadState::default(); 10]; channels as usize],
             sample_counter: 0,
@@ -156,13 +194,14 @@ where
             if eq.version != self.eq_version {
                 self.eq_version = eq.version;
                 self.eq_enabled = eq.settings.enabled;
+                self.eq_preamp = compute_auto_preamp(&eq.settings.gains_db);
                 for i in 0..10 {
-                    let gain = eq.settings.gains_db[i].clamp(-12.0, 12.0);
+                    let gain = eq.settings.gains_db[i].clamp(-12.0, 12.0) as f64;
                     self.eq_coeffs[i] = BiquadCoeffs::peaking(
-                        EQ_FREQS[i],
-                        self.sample_rate,
+                        EQ_FREQS[i] as f64,
+                        self.sample_rate as f64,
                         gain,
-                        1.41,
+                        1.414,
                     );
                 }
             }
@@ -203,14 +242,12 @@ where
         }
 
         if self.eq_enabled && ch < self.eq_states.len() {
+            let mut s64 = (sample as f64) * self.eq_preamp;
             let states = &mut self.eq_states[ch];
             for i in 0..10 {
-                sample = states[i].process(sample, &self.eq_coeffs[i]);
+                s64 = states[i].process(s64, &self.eq_coeffs[i]);
             }
-            // Gentle soft limiter so heavy boosts never clip harshly
-            if sample.abs() > 0.98 {
-                sample = sample.tanh();
-            }
+            sample = soft_limit(s64);
         }
 
         self.mono_acc += sample;
@@ -650,11 +687,11 @@ mod tests {
 
     #[test]
     fn biquad_eq_boosts_target_frequency() {
-        let coeffs = BiquadCoeffs::peaking(1000.0, 44100.0, 6.0, 1.41);
+        let coeffs = BiquadCoeffs::peaking(1000.0, 44100.0, 6.0, 1.414);
         let mut st = BiquadState::default();
-        let mut max_out = 0.0f32;
+        let mut max_out = 0.0f64;
         for i in 0..1024 {
-            let x = 0.25 * (2.0 * PI * 1000.0 * (i as f32) / 44100.0).sin();
+            let x = 0.25 * (2.0 * std::f64::consts::PI * 1000.0 * (i as f64) / 44100.0).sin();
             let y = st.process(x, &coeffs);
             assert!(y.is_finite());
             if i > 256 {
@@ -663,5 +700,25 @@ mod tests {
         }
         // +6 dB should roughly double amplitude (~0.5)
         assert!(max_out > 0.42, "Expected boosted peak > 0.42, got {max_out}");
+    }
+
+    #[test]
+    fn soft_limiter_is_smooth_and_bounded() {
+        let below = soft_limit(0.919);
+        let at = soft_limit(0.920);
+        let above = soft_limit(0.921);
+        assert!((at - below).abs() < 0.002);
+        assert!((above - at).abs() < 0.002);
+        assert!(above > at && at > below);
+        assert!(soft_limit(5.0) < 1.0);
+        assert!(soft_limit(-5.0) > -1.0);
+    }
+
+    #[test]
+    fn auto_preamp_attenuates_bass_boost() {
+        let flat = compute_auto_preamp(&[0.0; 10]);
+        assert!((flat - 1.0).abs() < 1e-6);
+        let bass = compute_auto_preamp(&[7.0, 6.0, 4.5, 2.0, 0.0, 0.0, 0.0, 1.0, 1.5, 1.0]);
+        assert!(bass < 0.55 && bass > 0.25, "Expected clean headroom preamp, got {bass}");
     }
 }
