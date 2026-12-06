@@ -5,7 +5,7 @@ An open-source, **Frutiger Aero** themed local PC music player built with **Rust
 ## Download & Install (Windows)
 
 1. Go to the **[Latest Release](https://github.com/kierandevv/VistaVibe/releases/latest)**.
-2. Download **`VistaVibe_0.1.0_x64-setup.exe`** (recommended) or **`VistaVibe_0.1.0_x64_en-US.msi`**.
+2. Download **`VistaVibe_0.1.1_x64-setup.exe`** (recommended) or **`VistaVibe_0.1.1_x64_en-US.msi`**.
 3. Run the installer — no Rust or Node.js required!
 
 ## Features
