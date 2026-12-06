@@ -10,7 +10,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{Manager, State};
 
 use crate::audio::{AudioCommand, AudioEngine};
-use crate::library::{read_track_lyrics, LibraryStore};
+use crate::library::{read_track_lyrics, save_track_lyrics as save_lrc_file, LibraryStore};
 use crate::models::{EqSettings, LibraryData, LyricsData, PlaybackState, Playlist, SpectrumData};
 
 struct AppState {
@@ -79,6 +79,11 @@ fn get_track_artwork(path: String, state: State<'_, AppState>) -> Result<Option<
 #[tauri::command]
 fn get_track_lyrics(path: String) -> Option<LyricsData> {
     read_track_lyrics(Path::new(&path))
+}
+
+#[tauri::command]
+fn save_track_lyrics(path: String, content: String) -> Result<LyricsData, String> {
+    save_lrc_file(Path::new(&path), &content)
 }
 
 #[tauri::command]
@@ -328,6 +333,7 @@ pub fn run() {
             remove_folder,
             get_track_artwork,
             get_track_lyrics,
+            save_track_lyrics,
             toggle_favorite,
             create_playlist,
             delete_playlist,

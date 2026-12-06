@@ -76,6 +76,10 @@ export const api = {
     return invoke<LyricsData | null>("get_track_lyrics", { path });
   },
 
+  async saveTrackLyrics(path: string, content: string): Promise<LyricsData> {
+    return invoke<LyricsData>("save_track_lyrics", { path, content });
+  },
+
   async toggleFavorite(trackId: string): Promise<LibraryData> {
     return invoke<LibraryData>("toggle_favorite", { trackId });
   },

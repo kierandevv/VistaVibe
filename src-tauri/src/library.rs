@@ -194,6 +194,12 @@ pub fn read_track_lyrics(path: &Path) -> Option<LyricsData> {
     Some(parsed)
 }
 
+pub fn save_track_lyrics(path: &Path, content: &str) -> Result<LyricsData, String> {
+    let lrc_path = path.with_extension("lrc");
+    fs::write(&lrc_path, content).map_err(|e| format!("Failed to save .lrc file: {e}"))?;
+    Ok(parse_lrc(content))
+}
+
 pub fn read_track_artwork_data_url(path: &Path) -> Option<String> {
     let tagged_file = Probe::open(path).ok()?.read().ok()?;
     let tag = tagged_file
