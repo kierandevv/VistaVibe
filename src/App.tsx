@@ -49,6 +49,22 @@ import type {
 } from "./types";
 import { formatDuration, formatTotalDuration } from "./utils";
 
+const EQ_FREQS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+
+function computeWebAutoPreamp(gainsDb: number[]): number {
+  let maxBoost = 0;
+  for (let i = 0; i < 10; i++) {
+    const g = Math.max(0, gainsDb[i] ?? 0);
+    const left = i > 0 ? Math.max(0, gainsDb[i - 1] ?? 0) : 0;
+    const right = i < 9 ? Math.max(0, gainsDb[i + 1] ?? 0) : 0;
+    const eff = g + 0.25 * (left + right);
+    if (eff > maxBoost) maxBoost = eff;
+  }
+  if (maxBoost <= 0.1) return 1.0;
+  const attenDb = Math.min(14, maxBoost * 0.85);
+  return Math.pow(10, -attenDb / 20);
+}
+
 const EMPTY_LIBRARY: LibraryData = {
   folders: [],
   tracks: [],
@@ -127,6 +143,13 @@ export function App() {
   });
 
   const radioAudioRef = useRef<HTMLAudioElement | null>(null);
+  const radioFallbackRef = useRef<HTMLAudioElement | null>(null);
+  const radioCtxRef = useRef<AudioContext | null>(null);
+  const radioFiltersRef = useRef<BiquadFilterNode[]>([]);
+  const radioPreampRef = useRef<GainNode | null>(null);
+  const radioAnalyserRef = useRef<AnalyserNode | null>(null);
+  const radioCorsOkRef = useRef(false);
+  const isRadioPlayingRef = useRef(false);
   const spectrumRef = useRef<SpectrumData>({
     bands: new Array(32).fill(0),
     bass: 0,
@@ -148,10 +171,19 @@ export function App() {
     localStorage.setItem("vistavibe-theme-v2", theme);
   }, [theme]);
 
-  // Sync saved EQ settings into the Rust audio engine on startup
+  // Sync saved EQ settings into both Rust audio engine and Web Audio Radio EQ
   useEffect(() => {
     localStorage.setItem("vistavibe-eq", JSON.stringify(eq));
     void api.setEq(eq);
+
+    const preamp = radioPreampRef.current;
+    const filters = radioFiltersRef.current;
+    if (preamp && filters.length === 10) {
+      preamp.gain.value = eq.enabled ? computeWebAutoPreamp(eq.gainsDb) : 1.0;
+      for (let i = 0; i < 10; i++) {
+        filters[i].gain.value = eq.enabled ? (eq.gainsDb[i] ?? 0) : 0;
+      }
+    }
   }, [eq]);
 
   const handleToggleMiniMode = useCallback(() => {
@@ -281,48 +313,170 @@ export function App() {
       radioAudioRef.current.pause();
       radioAudioRef.current.src = "";
     }
+    if (radioFallbackRef.current) {
+      radioFallbackRef.current.pause();
+      radioFallbackRef.current.src = "";
+    }
+    isRadioPlayingRef.current = false;
     setIsRadioPlaying(false);
+    spectrumRef.current = { bands: new Array(32).fill(0), bass: 0, isPlaying: false };
+    setEqLevels([0, 0, 0, 0]);
   }, []);
+
+  const ensureRadioWebAudio = useCallback(
+    (audio: HTMLAudioElement) => {
+      if (radioCtxRef.current) return;
+      const ctx = new AudioContext();
+      const src = ctx.createMediaElementSource(audio);
+      const preamp = ctx.createGain();
+      const filters = EQ_FREQS.map((freq) => {
+        const f = ctx.createBiquadFilter();
+        f.type = "peaking";
+        f.frequency.value = freq;
+        f.Q.value = 1.414;
+        f.gain.value = 0;
+        return f;
+      });
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.72;
+
+      src.connect(preamp);
+      let node: AudioNode = preamp;
+      for (const f of filters) {
+        node.connect(f);
+        node = f;
+      }
+      node.connect(analyser);
+      analyser.connect(ctx.destination);
+
+      preamp.gain.value = eq.enabled ? computeWebAutoPreamp(eq.gainsDb) : 1.0;
+      for (let i = 0; i < 10; i++) {
+        filters[i].gain.value = eq.enabled ? (eq.gainsDb[i] ?? 0) : 0;
+      }
+
+      radioCtxRef.current = ctx;
+      radioPreampRef.current = preamp;
+      radioFiltersRef.current = filters;
+      radioAnalyserRef.current = analyser;
+    },
+    [eq]
+  );
 
   const playStation = useCallback(
     async (station: RadioStation) => {
       void api.pause();
       if (!radioAudioRef.current) {
-        radioAudioRef.current = new Audio();
+        const el = new Audio();
+        el.crossOrigin = "anonymous";
+        radioAudioRef.current = el;
       }
       const audio = radioAudioRef.current;
       audio.volume = playback.volume;
-      audio.src = station.url;
       setActiveStation(station);
+
+      // Try CORS-enabled playback first so real Web Audio EQ & FFT Visualizer work
+      if (radioFallbackRef.current) {
+        radioFallbackRef.current.pause();
+        radioFallbackRef.current.src = "";
+      }
       try {
+        audio.crossOrigin = "anonymous";
+        ensureRadioWebAudio(audio);
+        if (radioCtxRef.current?.state === "suspended") {
+          await radioCtxRef.current.resume();
+        }
+        audio.src = station.url;
         await audio.play();
+        radioCorsOkRef.current = true;
+        isRadioPlayingRef.current = true;
         setIsRadioPlaying(true);
         showToast(`Streaming ${station.name}`);
-      } catch (err) {
-        setIsRadioPlaying(false);
-        showToast(`Stream failed: ${String(err)}`);
+      } catch {
+        // Fallback for streams without CORS headers
+        try {
+          audio.pause();
+          audio.src = "";
+          if (!radioFallbackRef.current) {
+            radioFallbackRef.current = new Audio();
+          }
+          const fallbackEl = radioFallbackRef.current;
+          fallbackEl.volume = playback.volume;
+          fallbackEl.src = station.url;
+          await fallbackEl.play();
+          radioCorsOkRef.current = false;
+          isRadioPlayingRef.current = true;
+          setIsRadioPlaying(true);
+          showToast(`Streaming ${station.name}`);
+        } catch (err) {
+          isRadioPlayingRef.current = false;
+          setIsRadioPlaying(false);
+          showToast(`Stream failed: ${String(err)}`);
+        }
       }
     },
-    [playback.volume, showToast]
+    [playback.volume, ensureRadioWebAudio, showToast]
   );
 
-  // Feed smooth animated spectrum when Internet Radio is playing so Visualizer & dock react
+  // Feed live Web Audio FFT (or smooth fallback) into Visualizer & dock mini-EQ when Radio is playing
   useEffect(() => {
     if (!isRadioPlaying) return;
+    const freqBuf = new Uint8Array(256);
+    const smoothed = new Float32Array(32);
     let phase = 0;
+
     const id = window.setInterval(() => {
-      phase += 0.18;
-      const bands = new Array(32).fill(0).map((_, i) => {
-        const wave =
-          0.32 +
-          0.26 * Math.sin(phase * 1.1 + i * 0.35) +
-          0.18 * Math.cos(phase * 1.9 - i * 0.22);
-        return Math.max(0.06, Math.min(0.95, wave * (1 - i * 0.015)));
-      });
+      const analyser = radioAnalyserRef.current;
+      let hasLiveSignal = false;
+
+      if (radioCorsOkRef.current && analyser) {
+        analyser.getByteFrequencyData(freqBuf);
+        let energySum = 0;
+        for (let i = 0; i < 64; i++) energySum += freqBuf[i];
+        hasLiveSignal = energySum > 10;
+      }
+
+      const bands = new Array<number>(32);
+      if (hasLiveSignal) {
+        const minBin = 1;
+        const maxBin = freqBuf.length - 1;
+        for (let b = 0; b < 32; b++) {
+          const t0 = b / 32;
+          const t1 = (b + 1) / 32;
+          const start = Math.floor(minBin * Math.pow(maxBin / minBin, t0));
+          const end = Math.min(
+            freqBuf.length,
+            Math.max(start + 1, Math.ceil(minBin * Math.pow(maxBin / minBin, t1)))
+          );
+          let sum = 0;
+          for (let bin = start; bin < end; bin++) {
+            sum += freqBuf[bin] / 255;
+          }
+          const avg = sum / Math.max(1, end - start);
+          const target = Math.min(1, avg * (1.15 + (b / 32) * 0.5));
+          smoothed[b] = smoothed[b] * 0.5 + target * 0.5;
+          bands[b] = smoothed[b];
+        }
+      } else {
+        phase += 0.18;
+        for (let i = 0; i < 32; i++) {
+          const wave =
+            0.34 +
+            0.28 * Math.sin(phase * 1.15 + i * 0.35) +
+            0.18 * Math.cos(phase * 1.9 - i * 0.22);
+          bands[i] = Math.max(0.06, Math.min(0.95, wave * (1 - i * 0.014)));
+        }
+      }
+
       const bass = (bands[0] + bands[1] + bands[2] + bands[3]) / 4;
       spectrumRef.current = { bands, bass, isPlaying: true };
-      setEqLevels([bands[2], bands[8], bands[16], bands[24]]);
-    }, 50);
+      setEqLevels([
+        (bands[1] + bands[2] + bands[3]) / 3,
+        (bands[6] + bands[8] + bands[10]) / 3,
+        (bands[14] + bands[16] + bands[18]) / 3,
+        (bands[22] + bands[25] + bands[28]) / 3,
+      ]);
+    }, 33);
     return () => window.clearInterval(id);
   }, [isRadioPlaying]);
 
@@ -532,11 +686,12 @@ export function App() {
     playTrackById,
   ]);
 
-  // Listen to live Rust FFT spectrum frames
+  // Listen to live Rust FFT spectrum frames (ignored while Internet Radio owns the spectrum)
   useEffect(() => {
     if (!isTauriRuntime()) return;
     let unlisten: (() => void) | undefined;
     void listen<SpectrumData>("spectrum-frame", (event) => {
+      if (isRadioPlayingRef.current) return;
       const data = event.payload;
       spectrumRef.current = data;
       const b = data.bands;
@@ -794,6 +949,9 @@ export function App() {
     setPlayback((p) => ({ ...p, volume: vol }));
     if (radioAudioRef.current) {
       radioAudioRef.current.volume = vol;
+    }
+    if (radioFallbackRef.current) {
+      radioFallbackRef.current.volume = vol;
     }
     void api.setVolume(vol);
   };

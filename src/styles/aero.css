@@ -2238,12 +2238,16 @@ input {
 }
 
 .radio-card:hover .radio-card-icon {
-  transform: scale(1.07);
-  filter: brightness(1.08);
+  transform: scale(1.08);
+  filter: brightness(1.1);
   box-shadow:
-    0 0 22px var(--accent-glow),
-    0 6px 16px rgba(0, 32, 68, 0.34),
-    inset 0 2px 7px rgba(255, 255, 255, 0.95);
+    0 0 24px var(--accent-glow),
+    0 6px 18px rgba(0, 32, 68, 0.36),
+    inset 0 2px 8px rgba(255, 255, 255, 0.95);
+}
+
+.radio-card:active .radio-card-icon {
+  transform: scale(0.96);
 }
 
 /* Status Toast */

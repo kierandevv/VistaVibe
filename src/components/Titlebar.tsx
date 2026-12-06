@@ -30,7 +30,6 @@ export function Titlebar({
           <Music size={12} color="#ffffff" strokeWidth={2.5} />
         </div>
         <span className="brand-title">VistaVibe</span>
-        <span className="brand-badge">Aero</span>
       </div>
 
       <div className="titlebar-controls">
