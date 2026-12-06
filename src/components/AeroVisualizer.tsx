@@ -1,6 +1,26 @@
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, Disc3, RefreshCw, Sparkles, Waves } from "lucide-react";
+import { BarChart3, Disc3, RefreshCw, Waves } from "lucide-react";
 import type { AeroTheme, SpectrumData, Track, VisualizerMode } from "../types";
+
+function ThreeBubblesIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="9" cy="14" r="5" />
+      <circle cx="17.5" cy="8.5" r="3.2" />
+      <circle cx="16.5" cy="17.5" r="2.2" />
+    </svg>
+  );
+}
 
 const MODE_ORDER: VisualizerMode[] = ["aurora", "spectrum", "bubbles"];
 
@@ -699,23 +719,24 @@ export function AeroVisualizer({
               transitionToMode("bubbles");
             }}
           >
-            <Sparkles size={14} />
+            <ThreeBubblesIcon size={15} />
             <span>Bubble Reef</span>
           </button>
-          <button
-            type="button"
-            className={`aero-btn ${autoPhase ? "" : "subtle"}`}
-            title={
-              autoPhase
-                ? "Auto Phase: On (dynamically phases between modes)"
-                : "Auto Phase: Off (click to cycle automatically)"
-            }
-            onClick={() => setAutoPhase((v) => !v)}
-          >
-            <RefreshCw size={13} />
-            <span>Auto Phase</span>
-          </button>
         </div>
+
+        <button
+          type="button"
+          className={`aero-btn viz-autophase-btn ${autoPhase ? "" : "subtle"}`}
+          title={
+            autoPhase
+              ? "Auto Phase: On (dynamically phases between modes)"
+              : "Auto Phase: Off (click to cycle automatically)"
+          }
+          onClick={() => setAutoPhase((v) => !v)}
+        >
+          <RefreshCw size={11} />
+          <span>Auto Phase: {autoPhase ? "On" : "Off"}</span>
+        </button>
       </div>
 
       <div className="visualizer-now-card">
