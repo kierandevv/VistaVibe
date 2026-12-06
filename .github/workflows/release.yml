@@ -28,6 +28,6 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "VistaVibe v__VERSION__"
-          releaseBody: "Frutiger Aero local music player for Windows — download the `.exe` or `.msi` installer below."
-          releaseDraft: true
+          releaseBody: "Frutiger Aero local music player for Windows built with Rust and Tauri.\n\n### Easy Install\n- Download **`VistaVibe_0.1.0_x64-setup.exe`** (recommended) or **`VistaVibe_0.1.0_x64_en-US.msi`** below and run it."
+          releaseDraft: false
           prerelease: false
