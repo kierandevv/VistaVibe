@@ -1,7 +1,7 @@
 {
   "name": "vistavibe",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "VistaVibe — Open-source Frutiger Aero local music player built with Rust and Tauri",
   "type": "module",
   "scripts": {

@@ -28,6 +28,6 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "VistaVibe v__VERSION__"
-          releaseBody: "Frutiger Aero local music player for Windows built with Rust and Tauri.\n\n### Easy Install\n- Download **`VistaVibe_0.1.1_x64-setup.exe`** (recommended) or **`VistaVibe_0.1.1_x64_en-US.msi`** below and run it."
+          releaseBody: "Frutiger Aero local music player for Windows built with Rust and Tauri.\n\n### What's New in v0.2.0\n- **1-Click Online Synced Lyrics (LRCLIB):** Fetch synced `.lrc` lyrics online and save them locally next to your tracks\n- **Dynamic Visualizer Auto Phase:** Smooth liquid prism sweep, zoom bloom, and pill sheen cycling between Liquid Aurora, Aqua Spectrum, and Bubble Reef\n- **Live Radio EQ & Visualizer:** Real Web Audio 10-band Equalizer and live FFT visualizer for Internet Radio streams\n- **Mini-Player Upgrades:** Compact volume slider aligned under transport controls + live Radio display\n- **New App Icon:** Multi-resolution glossy Aero Sky orb with beamed music note and emerald bottom glow\n\n### Easy Install\n- Download **`VistaVibe_0.2.0_x64-setup.exe`** (recommended) or **`VistaVibe_0.2.0_x64_en-US.msi`** below and run it."
           releaseDraft: false
           prerelease: false
